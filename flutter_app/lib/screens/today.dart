@@ -14,7 +14,9 @@ class Today extends StatelessWidget {
 
   static int _urgency(PartnerOrder o) => store.unseenFor(o.id) != null
       ? 0
-      : switch (o.status) { PartStatus.awaitingConfirmation || PartStatus.placed => 1, PartStatus.accepted => 2, PartStatus.ready => 3, PartStatus.inTransit => 4, _ => 9 };
+      : store.returnFor(o.id) != null
+          ? 5
+          : switch (o.status) { PartStatus.awaitingConfirmation || PartStatus.placed => 1, PartStatus.accepted => 2, PartStatus.ready => 3, PartStatus.inTransit => 4, _ => 9 };
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(

@@ -145,12 +145,13 @@ class HttpApi implements PartnerApi {
     if (_refresh == null) throw const ApiException(ApiCode.unauthenticated);
     // The first call renews the token if it has expired, before the rest run together.
     final partner = PartnerProfile.fromJson(await _json('GET', '/v1/partner/me'));
-    final (orders, stock, events, settlements, tickets, config) = await (
+    final (orders, stock, events, settlements, tickets, changes, config) = await (
       _pages('/v1/partner/orders', PartnerOrder.fromJson),
       _pages('/v1/partner/stock', StockItem.fromJson, max: 20),
       _json('GET', '/v1/partner/events', query: {'limit': '100'}),
       _pages('/v1/partner/settlements', Settlement.fromJson),
       _json('GET', '/v1/tickets'),
+      _json('GET', '/v1/partner/change-requests'),
       _json('GET', '/v1/config', auth: false),
     ).wait;
     return Snapshot(
@@ -162,6 +163,7 @@ class HttpApi implements PartnerApi {
         events: jsonList(events['items'], PartnerEvent.fromJson),
         settlements: settlements,
         tickets: jsonList(tickets['items'], Ticket.fromJson),
+        changes: jsonList(changes['items'], ChangeRequest.fromJson),
         config: AppConfig.fromJson(config));
   }
 
@@ -201,6 +203,10 @@ class HttpApi implements PartnerApi {
   Future<void> ackEvent(String eventId) => _send('POST', '/v1/partner/events/$eventId/ack', json: const <String, Object?>{});
 
   @override
+  Future<void> receiveReturn(String key, String changeId, {required ReturnCondition condition, List<String> fileIds = const []}) =>
+      _send('POST', '/v1/partner/change-requests/$changeId/received', json: {'condition': condition.wire, if (fileIds.isNotEmpty) 'fileIds': fileIds}, key: key);
+
+  @override
   Future<void> updateStock(String offerId, {int? onHand, int? damaged, bool? sellAtMrp, int? proposedNetPricePaise}) =>
       _send('PATCH', '/v1/partner/stock/$offerId', json: {'onHand': ?onHand, 'damaged': ?damaged, 'sellAtMrp': ?sellAtMrp, 'proposedNetPricePaise': ?proposedNetPricePaise});
 
@@ -224,7 +230,7 @@ class HttpApi implements PartnerApi {
       json: {'productId': productId, 'netPricePaise': netPricePaise, 'onHand': onHand, 'retreader': ?retreader, 'inspectionNote': ?inspectionNote});
 
   @override
-  Future<void> openTicket(String topic, String message) => _send('POST', '/v1/tickets', json: {'topic': topic, 'message': message});
+  Future<void> openTicket(String topic, String message, {String? orderId}) => _send('POST', '/v1/tickets', json: {'topic': topic, 'message': message, 'orderId': ?orderId});
 
   @override
   Future<void> requestProfileChange(String message) => _send('POST', '/v1/partner/profile-change-requests', json: {'message': message});

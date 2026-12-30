@@ -38,6 +38,9 @@ abstract class PartnerApi {
   Future<void> handover(String key, String partId, String otp);
   Future<void> ackEvent(String eventId);
 
+  /// Records the old tyre that came back on an approved return or replacement.
+  Future<void> receiveReturn(String key, String changeId, {required ReturnCondition condition, List<String> fileIds});
+
   Future<void> updateStock(String offerId, {int? onHand, int? damaged, bool? sellAtMrp, int? proposedNetPricePaise});
 
   /// "The count is still right."
@@ -46,7 +49,7 @@ abstract class PartnerApi {
   Future<List<CatalogItem>> catalog(String query);
   Future<void> addOffer({required String productId, required int netPricePaise, required int onHand, String? retreader, String? inspectionNote});
 
-  Future<void> openTicket(String topic, String message);
+  Future<void> openTicket(String topic, String message, {String? orderId});
   Future<void> requestProfileChange(String message);
 
   /// Payouts between two days as CSV.
@@ -119,6 +122,7 @@ class Snapshot {
   final List<PartnerEvent> events;
   final List<Settlement> settlements;
   final List<Ticket> tickets;
+  final List<ChangeRequest> changes;
   final AppConfig config;
   const Snapshot(
       {required this.partner,
@@ -129,9 +133,10 @@ class Snapshot {
       required this.events,
       required this.settlements,
       required this.tickets,
+      this.changes = const [],
       this.config = const AppConfig()});
 
-  Snapshot copy({List<StockItem>? stock, List<PartnerOrder>? orders, List<PartnerEvent>? events, List<Settlement>? settlements, List<Ticket>? tickets}) => Snapshot(
+  Snapshot copy({List<StockItem>? stock, List<PartnerOrder>? orders, List<PartnerEvent>? events, List<Settlement>? settlements, List<Ticket>? tickets, List<ChangeRequest>? changes}) => Snapshot(
       partner: partner,
       personName: personName,
       personPhone: personPhone,
@@ -140,6 +145,7 @@ class Snapshot {
       events: events ?? this.events,
       settlements: settlements ?? this.settlements,
       tickets: tickets ?? this.tickets,
+      changes: changes ?? this.changes,
       config: config);
 
   Map<String, Object?> toJson() => {
@@ -151,6 +157,7 @@ class Snapshot {
         'events': [for (final e in events) e.toJson()],
         'settlements': [for (final s in settlements) s.toJson()],
         'tickets': [for (final t in tickets) t.toJson()],
+        'changes': [for (final c in changes) c.toJson()],
         'config': config.toJson(),
       };
 
@@ -163,5 +170,6 @@ class Snapshot {
       events: jsonList(j['events'], PartnerEvent.fromJson),
       settlements: jsonList(j['settlements'], Settlement.fromJson),
       tickets: jsonList(j['tickets'], Ticket.fromJson),
+      changes: jsonList(j['changes'], ChangeRequest.fromJson),
       config: AppConfig.fromJson((j['config'] as Map? ?? const {}).cast()));
 }

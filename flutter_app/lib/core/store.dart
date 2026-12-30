@@ -177,6 +177,9 @@ class Store extends ChangeNotifier {
 
   PartnerEvent? unseenFor(String partId) => unseen.where((e) => e.partId == partId).lastOrNull;
 
+  /// The return or replacement this order is waiting on: an old tyre to take back.
+  ChangeRequest? returnFor(String partId) => (data?.changes ?? const <ChangeRequest>[]).where((c) => c.partId == partId && c.waiting).firstOrNull;
+
   /// What should ring right now: a changed order first, so nothing wrong is sent.
   Alert? get alerting => [for (final e in unseen) Alert(event: e, order: order(e.partId ?? '')), for (final o in waiting) Alert(order: o)].where((a) => !silenced.contains(a.key)).firstOrNull;
 

@@ -51,7 +51,7 @@ class Product {
       stale: days > 3,
       stockUpdatedAt: now.subtract(Duration(days: days, hours: 2)));
 
-  OrderLine line(int qty) => OrderLine(sku: sku, name: 'CEAT $name', size: size, qty: qty, unitNetPaise: net * 100, unitPricePaise: price * 100);
+  OrderLine line(int qty) => OrderLine(sku: sku, name: 'CEAT $name', size: size, type: type, qty: qty, unitNetPaise: net * 100, unitPricePaise: price * 100);
 }
 
 const products = <Product>[
@@ -104,6 +104,7 @@ PartnerOrder sampleOrder(String number, DateTime now, List<OrderLine> lines, Des
   return PartnerOrder(
       id: 'part-${number.toLowerCase()}',
       orderNumber: number,
+      orderId: 'order-${number.toLowerCase()}',
       createdAt: created,
       status: status,
       paid: paid,

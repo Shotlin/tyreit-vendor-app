@@ -78,6 +78,7 @@ class OrderPage extends StatelessWidget {
               Row(children: [stageTag(o), const SizedBox(width: 8), if (o.open && o.sameDay) Tag(t('Same day'), bg: C.marigold, icon: Icons.bolt)]),
               gap,
               if (note != null) ...[Box(color: C.mint, child: Text(note, style: ts(19, w: 650, c: C.maroon))), gap],
+              if (store.returnFor(o.id) case final back?) ...[ReturnDetails(back), gap],
               Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 for (final l in o.lines) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: LineRow(l, pic: 84)),
                 const Divider(color: C.line, thickness: 2),
@@ -97,7 +98,7 @@ class OrderPage extends StatelessWidget {
               if (o.status != PartStatus.rejected && o.status != PartStatus.cancelled) ...[gap, _Steps(o)],
               if (needsBill(o) && o.status != PartStatus.accepted) ...[gap, Btn(t('Add your bill'), icon: Icons.receipt_long, kind: Kind.white, small: true, onTap: () => billSheet(context, o))],
               gap,
-              Btn(t('Problem with this order'), icon: Icons.support_agent, kind: Kind.quiet, small: true, onTap: () => ticketSheet(context, t('Order {id}', {'id': o.orderNumber}), topic: 'order')),
+              Btn(t('Problem with this order'), icon: Icons.support_agent, kind: Kind.quiet, small: true, onTap: () => ticketSheet(context, t('Order {id}', {'id': o.orderNumber}), topic: 'order', orderId: o.orderId.isEmpty ? null : o.orderId)),
             ]);
       });
 }

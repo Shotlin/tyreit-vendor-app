@@ -139,14 +139,21 @@ List<T> jsonList<T>(Object? v, T Function(Map<String, Object?>) of) => [for (fin
 
 class OrderLine {
   final String sku, name, size;
+  final ProductType type;
   final int qty, unitNetPaise, unitPricePaise;
-  const OrderLine({required this.sku, required this.name, required this.size, required this.qty, required this.unitNetPaise, required this.unitPricePaise});
+  const OrderLine({required this.sku, required this.name, required this.size, this.type = ProductType.tyre, required this.qty, required this.unitNetPaise, required this.unitPricePaise});
 
-  OrderLine withQty(int n) => OrderLine(sku: sku, name: name, size: size, qty: n, unitNetPaise: unitNetPaise, unitPricePaise: unitPricePaise);
+  OrderLine withQty(int n) => OrderLine(sku: sku, name: name, size: size, type: type, qty: n, unitNetPaise: unitNetPaise, unitPricePaise: unitPricePaise);
 
-  Map<String, Object?> toJson() => {'sku': sku, 'name': name, 'size': size, 'qty': qty, 'unitNetPaise': unitNetPaise, 'unitPricePaise': unitPricePaise};
-  static OrderLine fromJson(Map<String, Object?> j) =>
-      OrderLine(sku: j['sku'] as String, name: j['name'] as String, size: j['size'] as String, qty: _int(j['qty']), unitNetPaise: _int(j['unitNetPaise']), unitPricePaise: _int(j['unitPricePaise']));
+  Map<String, Object?> toJson() => {'sku': sku, 'name': name, 'size': size, 'type': type.wire, 'qty': qty, 'unitNetPaise': unitNetPaise, 'unitPricePaise': unitPricePaise};
+  static OrderLine fromJson(Map<String, Object?> j) => OrderLine(
+      sku: j['sku'] as String,
+      name: j['name'] as String,
+      size: j['size'] as String,
+      type: wire(ProductType.values, j['type']),
+      qty: _int(j['qty']),
+      unitNetPaise: _int(j['unitNetPaise']),
+      unitPricePaise: _int(j['unitPricePaise']));
 }
 
 class Destination {
@@ -162,10 +169,10 @@ class Destination {
 /// Only what the tax bill and the delivery need (spec DLR-04, DLR-07).
 class Billing {
   final String name, phone;
-  final String? address;
-  const Billing({required this.name, required this.phone, this.address});
-  Map<String, Object?> toJson() => {'name': name, 'phone': phone, 'address': address};
-  static Billing fromJson(Map<String, Object?> j) => Billing(name: j['name'] as String, phone: j['phone'] as String, address: j['address'] as String?);
+  final String? address, gstin;
+  const Billing({required this.name, required this.phone, this.address, this.gstin});
+  Map<String, Object?> toJson() => {'name': name, 'phone': phone, 'address': address, 'gstin': gstin};
+  static Billing fromJson(Map<String, Object?> j) => Billing(name: j['name'] as String, phone: j['phone'] as String, address: j['address'] as String?, gstin: j['gstin'] as String?);
 }
 
 /// What the partner does with the tyres, worked out from service and destination.
@@ -175,6 +182,9 @@ enum Way { customerCollects, youDeliver, runnerCollects, fittedHere }
 class PartnerOrder {
   /// The part id, used in every call. [orderNumber] is what people say aloud.
   final String id, orderNumber;
+
+  /// The customer's whole order, which a support ticket is filed against.
+  final String orderId;
   final DateTime createdAt;
   final PartStatus status;
   final bool paid;
@@ -193,6 +203,7 @@ class PartnerOrder {
   const PartnerOrder(
       {required this.id,
       required this.orderNumber,
+      this.orderId = '',
       required this.createdAt,
       required this.status,
       required this.paid,
@@ -232,6 +243,7 @@ class PartnerOrder {
   PartnerOrder copy({PartStatus? status, List<OrderLine>? lines, int? netPayablePaise, int? invoiceAmountPaise, bool? invoiceUploaded}) => PartnerOrder(
       id: id,
       orderNumber: orderNumber,
+      orderId: orderId,
       createdAt: createdAt,
       status: status ?? this.status,
       paid: paid,
@@ -249,7 +261,7 @@ class PartnerOrder {
       billing: billing);
 
   Map<String, Object?> toJson() => {
-        'id': id, 'orderNumber': orderNumber, 'createdAt': _iso(createdAt), 'status': status.wire, 'paid': paid, 'service': service.wire, 'date': date, 'slot': slot,
+        'id': id, 'orderId': orderId, 'orderNumber': orderNumber, 'createdAt': _iso(createdAt), 'status': status.wire, 'paid': paid, 'service': service.wire, 'date': date, 'slot': slot,
         'acceptBy': _iso(acceptBy), 'readyBy': _iso(readyBy), 'collectCodeRequired': collectCodeRequired, 'lines': [for (final l in lines) l.toJson()],
         'netPayablePaise': netPayablePaise, 'invoiceAmountPaise': invoiceAmountPaise, 'invoiceUploaded': invoiceUploaded, 'destination': destination.toJson(), 'billing': billing?.toJson(),
       };
@@ -257,6 +269,7 @@ class PartnerOrder {
   static PartnerOrder fromJson(Map<String, Object?> j) => PartnerOrder(
       id: j['id'] as String,
       orderNumber: j['orderNumber'] as String,
+      orderId: j['orderId'] as String? ?? '',
       createdAt: _time(j['createdAt']),
       status: wire(PartStatus.values, j['status']),
       paid: j['paid'] as bool,
@@ -273,13 +286,6 @@ class PartnerOrder {
       destination: Destination.fromJson(_map(j['destination'])),
       billing: j['billing'] == null ? null : Billing.fromJson(_map(j['billing'])));
 }
-
-/// The contract has no product type on partner stock yet, so a tube is told by its name.
-ProductType productType(Object? type, String name) => type != null
-    ? wire(ProductType.values, type)
-    : RegExp(r'\btube\b', caseSensitive: false).hasMatch(name)
-        ? ProductType.tube
-        : ProductType.tyre;
 
 /// `StockItem` in the contract: this partner's offer of one product.
 class StockItem {
@@ -358,7 +364,7 @@ class StockItem {
       size: j['size'] as String,
       segment: wire(Segment.values, j['segment']),
       condition: wire(Condition.values, j['condition']),
-      type: productType(j['type'], j['name'] as String),
+      type: wire(ProductType.values, j['type']),
       onHand: _int(j['onHand']),
       reserved: _int(j['reserved']),
       damaged: _int(j['damaged']),
@@ -377,8 +383,17 @@ class CatalogItem {
   final int mrpPaise;
   final bool offered;
   final Condition condition;
+  final ProductType type;
   const CatalogItem(
-      {required this.productId, required this.sku, required this.name, required this.size, required this.brandName, required this.mrpPaise, this.offered = false, this.condition = Condition.brandNew});
+      {required this.productId,
+      required this.sku,
+      required this.name,
+      required this.size,
+      required this.brandName,
+      required this.mrpPaise,
+      this.offered = false,
+      this.condition = Condition.brandNew,
+      this.type = ProductType.tyre});
   static CatalogItem fromJson(Map<String, Object?> j) => CatalogItem(
       productId: j['productId'] as String,
       sku: j['sku'] as String,
@@ -387,7 +402,8 @@ class CatalogItem {
       brandName: j['brandName'] as String,
       mrpPaise: _int(j['mrpPaise']),
       offered: j['offered'] as bool? ?? false,
-      condition: wire(Condition.values, j['condition']));
+      condition: wire(Condition.values, j['condition']),
+      type: wire(ProductType.values, j['type']));
 }
 
 /// `PartnerProfile` in the contract.
@@ -521,4 +537,98 @@ class AppConfig {
   const AppConfig({this.supportPhone = '', this.whatsappNumber = ''});
   Map<String, Object?> toJson() => {'supportPhone': supportPhone, 'whatsappNumber': whatsappNumber};
   static AppConfig fromJson(Map<String, Object?> j) => AppConfig(supportPhone: j['supportPhone'] as String? ?? '', whatsappNumber: j['whatsappNumber'] as String? ?? '');
+}
+
+enum ChangeType implements Wire {
+  returned('return'),
+  replacement('replacement'),
+  sizeExchange('size_exchange');
+
+  const ChangeType(this.wire);
+  @override
+  final String wire;
+}
+
+enum ChangeStatus implements Wire {
+  requested('requested'),
+  approved('approved'),
+  rejected('rejected'),
+  completed('completed');
+
+  const ChangeStatus(this.wire);
+  @override
+  final String wire;
+}
+
+/// The old tyre that came back.
+enum ReturnCondition implements Wire {
+  good('good'),
+  damaged('damaged'),
+  unusable('unusable');
+
+  const ReturnCondition(this.wire);
+  @override
+  final String wire;
+}
+
+/// `PartnerChange` in the contract: a return, replacement or size exchange on
+/// this partner's tyres.
+class ChangeRequest {
+  final String id, orderNumber, partId, reason, name, size;
+  final ChangeType type;
+  final ChangeStatus status;
+  final int qty;
+
+  /// The tyre the customer gets instead, on a replacement or size exchange.
+  final String? newName, newSize;
+  final ReturnCondition? received;
+  const ChangeRequest(
+      {required this.id,
+      required this.orderNumber,
+      required this.partId,
+      required this.type,
+      required this.status,
+      this.reason = '',
+      required this.name,
+      required this.size,
+      required this.qty,
+      this.newName,
+      this.newSize,
+      this.received});
+
+  /// The dealer has something to do: take the old tyre back.
+  bool get waiting => status == ChangeStatus.approved && received == null;
+
+  ChangeRequest got(ReturnCondition c) => ChangeRequest(
+      id: id, orderNumber: orderNumber, partId: partId, type: type, status: status, reason: reason, name: name, size: size, qty: qty, newName: newName, newSize: newSize, received: c);
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'orderNumber': orderNumber,
+        'subOrderId': partId,
+        'type': type.wire,
+        'status': status.wire,
+        'reason': reason,
+        'item': {'name': name, 'size': size, 'qty': qty},
+        'replaceWith': newName == null ? null : {'name': newName, 'size': newSize},
+        'received': received == null ? null : {'condition': received!.wire},
+      };
+
+  static ChangeRequest fromJson(Map<String, Object?> j) {
+    final item = _map(j['item']);
+    final next = j['replaceWith'] == null ? null : _map(j['replaceWith']);
+    return ChangeRequest(
+        id: j['id'] as String,
+        orderNumber: j['orderNumber'] as String,
+        partId: j['subOrderId'] as String,
+        type: wire(ChangeType.values, j['type']),
+        status: wire(ChangeStatus.values, j['status']),
+        reason: j['reason'] as String? ?? '',
+        name: item['name'] as String,
+        size: item['size'] as String,
+        qty: _int(item['qty']),
+        newName: next?['name'] as String?,
+        newSize: next?['size'] as String?,
+        received: j['received'] == null ? null : wire(ReturnCondition.values, _map(j['received'])['condition']));
+  }
 }

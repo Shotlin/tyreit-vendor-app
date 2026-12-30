@@ -46,6 +46,7 @@
      "name": "text",
      "size": "text",
      "segment": "two_wheeler",
+     "type": "tyre",
      "condition": "new",
      "onHand": 7,
      "reserved": 7,
@@ -71,6 +72,7 @@
      "name": "text",
      "size": "text",
      "segment": "two_wheeler",
+     "type": "tyre",
      "condition": "new",
      "onHand": 7,
      "reserved": 7,
@@ -92,6 +94,7 @@
    "items": [
     {
      "id": "text",
+     "orderId": "text",
      "orderNumber": "text",
      "createdAt": "2027-01-04T10:00:00.000Z",
      "status": "awaiting_confirmation",
@@ -107,6 +110,7 @@
        "sku": "text",
        "name": "text",
        "size": "text",
+       "type": "tyre",
        "qty": 7,
        "unitNetPaise": 7,
        "unitPricePaise": 7
@@ -125,7 +129,8 @@
      "billing": {
       "name": "text",
       "phone": "text",
-      "address": "text"
+      "address": "text",
+      "gstin": "text"
      }
     }
    ],
@@ -135,6 +140,7 @@
    "items": [
     {
      "id": "text",
+     "orderId": "text",
      "orderNumber": "text",
      "createdAt": "2027-01-04T10:00:00.000Z",
      "status": "awaiting_confirmation",
@@ -150,6 +156,7 @@
        "sku": "text",
        "name": "text",
        "size": "text",
+       "type": "tyre",
        "qty": 7,
        "unitNetPaise": 7,
        "unitPricePaise": 7
@@ -249,6 +256,7 @@
      "status": "open",
      "orderId": "text",
      "createdAt": "2027-01-04T10:00:00.000Z",
+     "escalated": true,
      "messages": [
       {
        "at": "2027-01-04T10:00:00.000Z",
@@ -268,6 +276,7 @@
      "status": "open",
      "orderId": null,
      "createdAt": "2027-01-04T10:00:00.000Z",
+     "escalated": true,
      "messages": [
       {
        "at": "2027-01-04T10:00:00.000Z",
@@ -289,6 +298,8 @@
      "size": "text",
      "brandName": "text",
      "mrpPaise": 7,
+     "type": "tyre",
+     "condition": "new",
      "offered": true
     }
    ]
@@ -302,7 +313,63 @@
      "size": "text",
      "brandName": "text",
      "mrpPaise": 7,
+     "type": "tyre",
+     "condition": "new",
      "offered": true
+    }
+   ]
+  }
+ ],
+ "changes": [
+  {
+   "items": [
+    {
+     "id": "text",
+     "orderId": "text",
+     "orderNumber": "text",
+     "subOrderId": "text",
+     "type": "return",
+     "status": "requested",
+     "reason": "text",
+     "createdAt": "2027-01-04T10:00:00.000Z",
+     "item": {
+      "sku": "text",
+      "name": "text",
+      "size": "text",
+      "qty": 7
+     },
+     "replaceWith": {
+      "sku": "text",
+      "name": "text",
+      "size": "text"
+     },
+     "received": {
+      "condition": "good",
+      "notes": "text",
+      "at": "2027-01-04T10:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "id": "text",
+     "orderId": "text",
+     "orderNumber": "text",
+     "subOrderId": "text",
+     "type": "return",
+     "status": "requested",
+     "reason": "text",
+     "createdAt": "2027-01-04T10:00:00.000Z",
+     "item": {
+      "sku": "text",
+      "name": "text",
+      "size": "text",
+      "qty": 7
+     },
+     "replaceWith": null,
+     "received": null
     }
    ]
   }
@@ -352,7 +419,8 @@
      "body": "text",
      "link": "text"
     }
-   ]
+   ],
+   "grievanceContact": "text"
   },
   {
    "currency": "text",
@@ -398,7 +466,8 @@
      "body": "text",
      "link": null
     }
-   ]
+   ],
+   "grievanceContact": "text"
   }
  ]
 }

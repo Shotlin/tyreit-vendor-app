@@ -44,6 +44,10 @@ Tag stageTag(PartnerOrder o) {
     final text = switch (change.kind) { EventKind.orderCancelled => t('Cancelled — see'), EventKind.changeRequest => t('Return asked — see'), _ => t('Changed — see') };
     return Tag(text, bg: C.red, fg: C.white, icon: Icons.priority_high);
   }
+  final back = store.returnFor(o.id);
+  if (back != null) {
+    return Tag(switch (back.type) { ChangeType.returned => t('Return'), ChangeType.replacement => t('Replacement'), ChangeType.sizeExchange => t('Size change') }, bg: C.marigold, icon: Icons.assignment_return);
+  }
   return switch (o.status) {
     PartStatus.awaitingConfirmation => Tag(t('Stock question'), bg: C.red, fg: C.white),
     PartStatus.reserved => Tag(t('Customer is paying')),

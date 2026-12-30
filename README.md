@@ -12,6 +12,7 @@ Flutter codebase, in English and Hindi.
 | Orders | Accept → add bill → pack and photograph → give tyres with the 4-digit code. |
 | Stock | − and + per tyre, check old counts one by one, many at once from a sheet, add a tyre. |
 | Money | What is coming, what was paid, statement, bills. |
+| Returns | Once Tyre It approves a replacement or return: take the old tyre back and say how it is. |
 | Help | Call or write to Tyre It, shop details, language, ring. |
 
 ## Run it
@@ -43,6 +44,14 @@ flutter test test/live_test.dart --dart-define=LIVE_API=http://localhost:4400
 ```
 
 The second one needs the backend running; it only signs in and reads.
+
+To work real orders (accept, bill, hand over, deliver, reject, replacement), make some in the backend
+with `node scripts/demo-orders.ts`, then run this. It changes that server’s data:
+
+```powershell
+flutter test test/live_orders_test.dart --dart-define=LIVE_ORDERS=http://localhost:4400
+```
+
 `python test/fixtures/make.py` rebuilds the samples in `test/fixtures/contract.json` after the
 contract changes.
 

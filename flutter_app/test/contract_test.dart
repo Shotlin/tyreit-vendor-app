@@ -16,6 +16,7 @@ void main() {
     'settlements': Settlement.fromJson,
     'tickets': Ticket.fromJson,
     'catalog': CatalogItem.fromJson,
+    'changes': ChangeRequest.fromJson,
     'config': AppConfig.fromJson,
   };
 

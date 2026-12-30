@@ -114,7 +114,7 @@ class _Demo extends StatelessWidget {
         await api.demoStockCheck();
         return true;
       }),
-      b(t('A customer asks for a return'), api.demoReturn),
+      b(t('A replacement is approved'), api.demoReturn),
       SwitchListTile(
           contentPadding: EdgeInsets.zero,
           activeThumbColor: C.red,

@@ -240,14 +240,34 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('a return request is shown until seen', (tester) async {
+  testWidgets('an approved replacement: the old tyre is taken back and graded', (tester) async {
     await start(tester);
     await later(tester);
     await api.demoReturn();
     await tester.pumpAndSettle();
     expect(find.text('RETURN OR CHANGE'), findsOneWidget);
+    expect(find.textContaining('Take it back'), findsOneWidget);
     await tap(tester, button('OK, I have seen this'));
     expect(store.unseen, isEmpty);
+    await go(tester, '/');
+    await tap(tester, button('Take back the old tyre'));
+    await tap(tester, button('Damaged'));
+    await tap(tester, button('I have the old tyre'));
+    expect(store.data!.changes.single.received, ReturnCondition.damaged);
+    expect(button('Take back the old tyre'), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('tyres cannot leave before the bill, even when already packed', (tester) async {
+    await start(tester);
+    await later(tester);
+    await api.accept('k', 'part-ti-2041');
+    await api.ready('k2', 'part-ti-2041');
+    await expectLater(api.handover('k3', 'part-ti-2041', '7314'), throwsA(isA<ApiException>()));
+    await store.refresh();
+    await go(tester, '/order/part-ti-2041');
+    expect(button('Add your bill'), findsOneWidget);
+    expect(button('Give tyres — enter code'), findsNothing);
     await finish(tester);
   });
 

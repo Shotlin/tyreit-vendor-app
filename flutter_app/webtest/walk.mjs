@@ -82,7 +82,8 @@ try {
   await help('A customer asks if you have a tyre'); await shot('stock-question'); await tap(t('Yes, I have all {n}. Accept').replace('{n}', '4')); await shot('held')
   await help('A customer changes an order'); await shot('changed'); await tap('OK, I have seen this')
   await help('A customer cancels an order'); await shot('cancelled'); await tap('OK, I will not send it')
-  await help('A customer asks for a return'); await shot('return'); await tap('OK, I have seen this')
+  await help('A replacement is approved'); await shot('return'); await tap('OK, I have seen this')
+  await tap('Today'); await tap('Take back the old tyre'); await shot('take-back'); await tap('Damaged', { under: true }); await tap('I have the old tyre', { under: true }); await shot('taken-back')
   await help('Pretend there is no internet'); await tap('Back', { optional: true }); await tap('Stock'); await shot('offline')
 } finally {
   if (errors.length) console.log('errors:', [...new Set(errors)].slice(0, 8))

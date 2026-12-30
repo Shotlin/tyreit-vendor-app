@@ -194,6 +194,7 @@ class MockApi implements PartnerApi {
   Future<void> dispatch(String key, String partId, {String? otp}) => _once(key, () {
         final o = _order(partId);
         _require(o.status == PartStatus.ready && o.destination.type != DestinationType.atPartner);
+        _require(o.invoiceUploaded); // contract 1.1: the bill is on record before the tyres leave
         if (o.collectCodeRequired) _require(otp == _codes[partId], ApiCode.otpInvalid);
         _put(o.copy(status: PartStatus.inTransit));
       });
@@ -204,6 +205,7 @@ class MockApi implements PartnerApi {
         _require(o.way == Way.customerCollects || o.way == Way.youDeliver);
         _require(otp == _codes[partId], ApiCode.otpInvalid);
         _require(o.status == PartStatus.ready || o.status == PartStatus.inTransit);
+        _require(o.invoiceUploaded);
         _fulfil(o);
       });
 
@@ -222,6 +224,13 @@ class MockApi implements PartnerApi {
 
   @override
   Future<void> ackEvent(String eventId) => _do(() => _data = _data.copy(events: [for (final e in _data.events) e.id == eventId && e.ackedAt == null ? e.acked(now()) : e]));
+
+  @override
+  Future<void> receiveReturn(String key, String changeId, {required ReturnCondition condition, List<String> fileIds = const []}) => _once(key, () {
+        final c = _data.changes.firstWhere((c) => c.id == changeId, orElse: () => throw const ApiException(ApiCode.notFound));
+        _require(c.waiting);
+        _data = _data.copy(changes: [for (final e in _data.changes) e.id == changeId ? e.got(condition) : e]);
+      });
 
   @override
   Future<void> updateStock(String offerId, {int? onHand, int? damaged, bool? sellAtMrp, int? proposedNetPricePaise}) => _do(() {
@@ -304,7 +313,7 @@ class MockApi implements PartnerApi {
   }
 
   @override
-  Future<void> openTicket(String topic, String message) => _do(() => _ticket(topic, message));
+  Future<void> openTicket(String topic, String message, {String? orderId}) => _do(() => _ticket(topic, message));
 
   @override
   Future<void> requestProfileChange(String message) => _do(() => _ticket('other', 'Profile change request: $message'));
@@ -395,11 +404,16 @@ class MockApi implements PartnerApi {
     return true;
   }
 
-  /// A customer asks to return or change tyres they already have.
+  /// Tyre It approves a customer's replacement of one tyre they already have.
   Future<bool> demoReturn() async {
-    final o = _data.orders.where((o) => o.delivered).firstOrNull;
+    final o = _data.orders.where((o) => o.delivered && !_data.changes.any((c) => c.partId == o.id)).firstOrNull;
     if (o == null) return false;
-    _event(EventKind.changeRequest, o, 'The customer of order ${o.orderNumber} asked to return or change a tyre.', needsAck: true);
+    final line = o.lines.first;
+    _data = _data.copy(changes: [
+      ..._data.changes,
+      ChangeRequest(id: _id('change'), orderNumber: o.orderNumber, partId: o.id, type: ChangeType.replacement, status: ChangeStatus.approved, name: line.name, size: line.size, qty: 1, newName: line.name, newSize: line.size),
+    ]);
+    _event(EventKind.changeRequest, o, 'The replacement on order ${o.orderNumber} is approved.', needsAck: true);
     await _push();
     return true;
   }

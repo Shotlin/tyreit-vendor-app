@@ -33,12 +33,16 @@ bool needsBill(PartnerOrder o) =>
 /// The one thing to do next with an order, or null when there is nothing.
 ({String label, IconData icon, Kind kind})? nextStep(PartnerOrder o) {
   if (store.unseenFor(o.id) != null) return (label: t('See the change'), icon: Icons.priority_high, kind: Kind.red);
+  if (store.returnFor(o.id) != null) return (label: t('Take back the old tyre'), icon: Icons.assignment_return, kind: Kind.red);
   final give = (label: t('Give tyres — enter code'), icon: Icons.pin, kind: Kind.green);
+  // The server lets nothing leave the shop before the bill is on record.
+  final bill = (label: t('Add your bill'), icon: Icons.receipt_long, kind: Kind.red);
   return switch (o.status) {
     PartStatus.awaitingConfirmation => (label: t('Answer: do you have it?'), icon: Icons.help, kind: Kind.red),
     PartStatus.placed => (label: t('See new order'), icon: Icons.notifications_active, kind: Kind.red),
-    PartStatus.accepted when needsBill(o) => (label: t('Add your bill'), icon: Icons.receipt_long, kind: Kind.red),
+    PartStatus.accepted when needsBill(o) => bill,
     PartStatus.accepted => (label: t('Packed? Take a photo'), icon: Icons.photo_camera, kind: Kind.red),
+    PartStatus.ready when needsBill(o) && o.way != Way.fittedHere => bill,
     PartStatus.ready => switch (o.way) {
         Way.youDeliver => (label: t('Start delivery'), icon: Icons.delivery_dining, kind: Kind.red),
         Way.runnerCollects => (label: o.collectCodeRequired ? t('Give to runner — enter code') : t('Runner has taken them'), icon: Icons.directions_run, kind: Kind.green),
@@ -78,6 +82,9 @@ Future<bool> run(Future<void> Function() call, {String? done}) async {
 }
 
 Future<void> doNext(BuildContext context, PartnerOrder o) async {
+  final back = store.returnFor(o.id);
+  if (back != null) return returnSheet(context, back);
+  if (needsBill(o) && o.way != Way.fittedHere) return billSheet(context, o);
   switch (o.status) {
     case PartStatus.accepted:
       return needsBill(o) ? billSheet(context, o) : readySheet(context, o);
@@ -152,6 +159,7 @@ class _BillState extends State<_Bill> {
       Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (o.billing != null) Fact(t('Bill to'), o.billing!.name),
         if (o.billing?.address != null) Fact(t('Address'), o.billing!.address!),
+        if (o.billing?.gstin != null) Fact(t('Customer’s GSTIN'), o.billing!.gstin!),
         for (final l in o.lines) Fact('${l.qty} × ${l.name} ${l.size}', t('{price} each', {'price': rupees(l.unitPricePaise)})),
         const Divider(color: C.line, thickness: 2),
         Fact(t('Bill total, tax included'), rupees(o.invoiceAmountPaise)),
@@ -398,13 +406,14 @@ Future<void> answerStockEvents(String partId) async {
 }
 
 /// Writes to Tyre It support. [about] starts the message so they know what it is.
-Future<void> ticketSheet(BuildContext context, String about, {String topic = 'other', bool profile = false}) =>
-    sheet(context, title: t('Tell Tyre It'), builder: (_) => _TicketForm(about, topic, profile));
+Future<void> ticketSheet(BuildContext context, String about, {String topic = 'other', bool profile = false, String? orderId}) =>
+    sheet(context, title: t('Tell Tyre It'), builder: (_) => _TicketForm(about, topic, profile, orderId));
 
 class _TicketForm extends StatefulWidget {
   final String about, topic;
   final bool profile;
-  const _TicketForm(this.about, this.topic, this.profile);
+  final String? orderId;
+  const _TicketForm(this.about, this.topic, this.profile, this.orderId);
   @override
   State<_TicketForm> createState() => _TicketFormState();
 }
@@ -421,7 +430,7 @@ class _TicketFormState extends State<_TicketForm> {
   Future<void> send() async {
     setState(() => busy = true);
     final message = '${widget.about}: ${text.text.trim()}';
-    final ok = await run(() => widget.profile ? store.api.requestProfileChange(message) : store.api.openTicket(widget.topic, message), done: t('Sent. Tyre It will call you.'));
+    final ok = await run(() => widget.profile ? store.api.requestProfileChange(message) : store.api.openTicket(widget.topic, message, orderId: widget.orderId), done: t('Sent. Tyre It will call you.'));
     if (!mounted) return;
     ok ? Navigator.pop(context) : setState(() => busy = false);
   }
@@ -433,5 +442,91 @@ class _TicketFormState extends State<_TicketForm> {
         TextField(controller: text, minLines: 3, maxLines: 5, maxLength: 1500, onChanged: (_) => setState(() {}), style: ts(18, c: C.maroon), decoration: InputDecoration(hintText: t('What is wrong?'), counterText: '')),
         gap,
         Btn(t('Send'), busy: busy, onTap: text.text.trim().isEmpty ? null : send),
+      ]);
+}
+
+/// What a replacement or return asks of the dealer, in words.
+String returnTitle(ChangeRequest c) => switch (c.type) {
+      ChangeType.returned => t('Return'),
+      ChangeType.replacement => t('Replacement'),
+      ChangeType.sizeExchange => t('Size change'),
+    };
+
+/// Take the old tyre back and say how it is (spec DLR-06).
+Future<void> returnSheet(BuildContext context, ChangeRequest c) => sheet(context, title: t('Take back the old tyre'), builder: (_) => _ReturnForm(c));
+
+/// The tyre coming back, and the one to give for it.
+class ReturnDetails extends StatelessWidget {
+  final ChangeRequest c;
+  const ReturnDetails(this.c, {super.key});
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Fact(t('Take back'), '${c.qty} × ${c.name} ${c.size}', icon: Icons.assignment_return),
+          if (c.newName != null) Fact(t('Give this one instead'), '${c.qty} × ${c.newName} ${c.newSize}', icon: Icons.redo),
+          if (c.reason.isNotEmpty) Fact(t('Customer says'), c.reason, icon: Icons.chat_bubble),
+        ])),
+        gap,
+        Text(t('Do not take or give any money. Tyre It settles it.'), textAlign: TextAlign.center, style: ts(17, w: 700, c: C.redDeep)),
+      ]);
+}
+
+class _ReturnForm extends StatefulWidget {
+  final ChangeRequest c;
+  const _ReturnForm(this.c);
+  @override
+  State<_ReturnForm> createState() => _ReturnFormState();
+}
+
+class _ReturnFormState extends State<_ReturnForm> {
+  ReturnCondition? condition;
+  ({String name, Uint8List bytes})? photo;
+  String? fileId;
+  bool busy = false;
+
+  Future<void> take() async {
+    try {
+      final f = await _pick(true);
+      if (f != null && mounted) {
+        setState(() {
+          photo = f;
+          fileId = null;
+        });
+      }
+    } catch (_) {
+      toast(null, t('This phone could not open it.'), bad: true);
+    }
+  }
+
+  Future<void> send() async {
+    setState(() => busy = true);
+    final c = widget.c, how = condition!;
+    var ok = false;
+    try {
+      if (photo != null) fileId ??= await store.api.upload('proof', photo!.name, photo!.bytes);
+      ok = await act('back:${c.id}:${how.wire}:$fileId', (k) => store.api.receiveReturn(k, c.id, condition: how, fileIds: [?fileId]), done: t('Saved. Keep the old tyre aside.'));
+    } on ApiException catch (e) {
+      toast(null, errorText(e.code), bad: true);
+    }
+    if (!mounted) return;
+    ok ? Navigator.pop(context) : setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ReturnDetails(widget.c),
+        gap,
+        Text(t('How is the old tyre?'), style: ts(20, w: 750, c: C.maroon)),
+        for (final (value, label) in [(ReturnCondition.good, t('Good')), (ReturnCondition.damaged, t('Damaged')), (ReturnCondition.unusable, t('Cannot be used'))]) ...[
+          const SizedBox(height: 6),
+          Btn(label, small: true, kind: condition == value ? Kind.dark : Kind.white, icon: condition == value ? Icons.check_circle : Icons.circle_outlined, onTap: busy ? null : () => setState(() => condition = value)),
+        ],
+        gap,
+        Btn(t('I have the old tyre'), kind: Kind.green, icon: Icons.check, busy: busy, onTap: condition == null ? null : send),
+        TextButton.icon(
+            onPressed: busy ? null : take,
+            style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: C.maroon),
+            icon: Icon(photo == null ? Icons.photo_camera : Icons.check_circle),
+            label: Text(photo == null ? t('Take a photo of it (if you want)') : t('Photo added'), style: ts(17, w: 700, c: C.maroon))),
       ]);
 }

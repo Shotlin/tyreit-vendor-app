@@ -41,7 +41,8 @@ class _OrderAlertState extends State<OrderAlert> {
     setState(() => busy = true);
     final ok = await act('seen:${e.id}', (_) => store.api.ackEvent(e.id));
     if (mounted) setState(() => busy = false);
-    if (ok && e.kind == EventKind.orderChanged && order != null) open(order.id);
+    // Straight on to the order when there is something to do with it.
+    if (ok && order != null && (e.kind == EventKind.orderChanged || store.returnFor(order.id) != null)) open(order.id);
   }
 
   void later() => store.silence(widget.alert.key);
@@ -60,7 +61,9 @@ class _OrderAlertState extends State<OrderAlert> {
     final explain = switch (event?.kind) {
       EventKind.orderCancelled => t('Order {id} is cancelled. Do not send these tyres.', {'id': number}),
       EventKind.orderChanged => t('The customer changed order {id}. This is what they want now.', {'id': number}),
-      EventKind.changeRequest => t('The customer of order {id} asked to return or change a tyre. Tyre It will call you.', {'id': number}),
+      EventKind.changeRequest => o != null && store.returnFor(o.id) != null
+          ? t('Approved on order {id}. The customer brings the old tyre. Take it back.', {'id': number})
+          : t('The customer of order {id} asked to return or change a tyre. Tyre It will call you.', {'id': number}),
       _ => asking ? t('The customer pays only after you say yes.') : null,
     };
     final actions = <Widget>[
@@ -104,7 +107,10 @@ class _OrderAlertState extends State<OrderAlert> {
                                 Expanded(
                                     child: ListView(children: [
                                   if (explain != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(explain, textAlign: TextAlign.center, style: ts(19, c: C.white))),
-                                  if (o != null) Box(child: Column(children: [for (final l in o.lines) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: LineRow(l, pic: 72))])),
+                                  // On an approved return, only the tyre coming back matters.
+                                  if (event?.kind == EventKind.changeRequest && o != null && store.returnFor(o.id) != null)
+                                    ReturnDetails(store.returnFor(o.id)!)
+                                  else if (o != null) Box(child: Column(children: [for (final l in o.lines) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: LineRow(l, pic: 72))])),
                                   if (event == null) ...[
                                     const SizedBox(height: 10),
                                     Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
