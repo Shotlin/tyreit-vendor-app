@@ -70,6 +70,9 @@ flutter build apk --release --target-platform android-arm64,android-arm
 Set `--dart-define=API_URL=https://…` for a build that talks to a real server. A release APK
 does not allow plain `http://` addresses.
 
+`deliver/` (not in git) holds `TyreItPartner.apk` and `TyreItPartner-website.zip`, both built in sample
+mode.
+
 ## Not ready for real use yet
 
 - The phone rings only while the app is open. Ringing when it is closed needs push notifications,
