@@ -87,10 +87,10 @@ mode.
 - The phone rings only while the app is open. Ringing when it is closed needs push notifications,
   which needs a push service account.
 - The APK is signed with the debug key. The Play Store needs your own.
-- The icon and the in-app logo are from the old logo, until the customer app publishes the new one.
+- The logo and icon are the customer app’s new 3D tyre ones; the user has not reviewed them yet.
 - Not run on a real Android phone: camera, file picker, ring volume.
 
 ## Images
 
 `design/tyres-sheet.png` was generated with the Codex image bridge and cut into
-`flutter_app/assets/img/` by `design/cut.py`. `design/icon.py` draws the interim app icon.
+`flutter_app/assets/img/` by `design/cut.py`. `design/icon.py` draws the app icon from the customer app’s logo tyre.
