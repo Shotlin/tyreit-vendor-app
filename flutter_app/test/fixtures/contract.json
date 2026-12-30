@@ -1,0 +1,404 @@
+{
+ "me": [
+  {
+   "id": "text",
+   "legalName": "text",
+   "status": "draft",
+   "gstin": "text",
+   "phone": "text",
+   "address": "text",
+   "locality": "text",
+   "openHours": "text",
+   "payoutReady": true,
+   "payoutAccountMasked": "text",
+   "whatsapp": "text",
+   "brands": [
+    "text"
+   ],
+   "slaMinutes": 7
+  },
+  {
+   "id": "text",
+   "legalName": "text",
+   "status": "draft",
+   "gstin": null,
+   "phone": "text",
+   "address": "text",
+   "locality": "text",
+   "openHours": "text",
+   "payoutReady": true,
+   "payoutAccountMasked": null,
+   "whatsapp": null,
+   "brands": [
+    "text"
+   ],
+   "slaMinutes": 7
+  }
+ ],
+ "stock": [
+  {
+   "items": [
+    {
+     "offerId": "text",
+     "productId": "text",
+     "sku": "text",
+     "brandName": "text",
+     "name": "text",
+     "size": "text",
+     "segment": "two_wheeler",
+     "condition": "new",
+     "onHand": 7,
+     "reserved": 7,
+     "damaged": 7,
+     "netPricePaise": 7,
+     "proposedNetPricePaise": 7,
+     "mrpPaise": 7,
+     "sellAtMrp": true,
+     "status": "pending_approval",
+     "stockUpdatedAt": "2027-01-04T10:00:00.000Z",
+     "stale": true
+    }
+   ],
+   "nextCursor": "text"
+  },
+  {
+   "items": [
+    {
+     "offerId": "text",
+     "productId": "text",
+     "sku": "text",
+     "brandName": "text",
+     "name": "text",
+     "size": "text",
+     "segment": "two_wheeler",
+     "condition": "new",
+     "onHand": 7,
+     "reserved": 7,
+     "damaged": 7,
+     "netPricePaise": 7,
+     "proposedNetPricePaise": null,
+     "mrpPaise": 7,
+     "sellAtMrp": true,
+     "status": "pending_approval",
+     "stockUpdatedAt": "2027-01-04T10:00:00.000Z",
+     "stale": true
+    }
+   ],
+   "nextCursor": null
+  }
+ ],
+ "orders": [
+  {
+   "items": [
+    {
+     "id": "text",
+     "orderNumber": "text",
+     "createdAt": "2027-01-04T10:00:00.000Z",
+     "status": "awaiting_confirmation",
+     "paid": true,
+     "service": "partner",
+     "date": "2027-01-04",
+     "slot": "text",
+     "acceptBy": "2027-01-04T10:00:00.000Z",
+     "readyBy": "2027-01-04T10:00:00.000Z",
+     "collectCodeRequired": true,
+     "lines": [
+      {
+       "sku": "text",
+       "name": "text",
+       "size": "text",
+       "qty": 7,
+       "unitNetPaise": 7,
+       "unitPricePaise": 7
+      }
+     ],
+     "netPayablePaise": 7,
+     "invoiceAmountPaise": 7,
+     "invoiceUploaded": true,
+     "destination": {
+      "type": "at_partner",
+      "address": "text",
+      "locality": "text",
+      "lat": 7,
+      "lng": 7
+     },
+     "billing": {
+      "name": "text",
+      "phone": "text",
+      "address": "text"
+     }
+    }
+   ],
+   "nextCursor": "text"
+  },
+  {
+   "items": [
+    {
+     "id": "text",
+     "orderNumber": "text",
+     "createdAt": "2027-01-04T10:00:00.000Z",
+     "status": "awaiting_confirmation",
+     "paid": true,
+     "service": "partner",
+     "date": "2027-01-04",
+     "slot": "text",
+     "acceptBy": null,
+     "readyBy": null,
+     "collectCodeRequired": true,
+     "lines": [
+      {
+       "sku": "text",
+       "name": "text",
+       "size": "text",
+       "qty": 7,
+       "unitNetPaise": 7,
+       "unitPricePaise": 7
+      }
+     ],
+     "netPayablePaise": 7,
+     "invoiceAmountPaise": 7,
+     "invoiceUploaded": true,
+     "destination": {
+      "type": "at_partner",
+      "address": null,
+      "locality": null,
+      "lat": null,
+      "lng": null
+     },
+     "billing": null
+    }
+   ],
+   "nextCursor": null
+  }
+ ],
+ "events": [
+  {
+   "items": [
+    {
+     "id": "text",
+     "at": "2027-01-04T10:00:00.000Z",
+     "kind": "new_order",
+     "partId": "text",
+     "orderNumber": "text",
+     "message": "text",
+     "needsAck": true,
+     "ackedAt": "2027-01-04T10:00:00.000Z"
+    }
+   ],
+   "nextCursor": "text"
+  },
+  {
+   "items": [
+    {
+     "id": "text",
+     "at": "2027-01-04T10:00:00.000Z",
+     "kind": "new_order",
+     "partId": null,
+     "orderNumber": null,
+     "message": "text",
+     "needsAck": true,
+     "ackedAt": null
+    }
+   ],
+   "nextCursor": null
+  }
+ ],
+ "settlements": [
+  {
+   "items": [
+    {
+     "id": "text",
+     "partId": "text",
+     "orderNumber": "text",
+     "netPaise": 7,
+     "adjustmentPaise": 7,
+     "amountPaise": 7,
+     "status": "pending",
+     "createdAt": "2027-01-04T10:00:00.000Z",
+     "settledAt": "2027-01-04T10:00:00.000Z",
+     "reference": "text"
+    }
+   ],
+   "nextCursor": "text"
+  },
+  {
+   "items": [
+    {
+     "id": "text",
+     "partId": "text",
+     "orderNumber": "text",
+     "netPaise": 7,
+     "adjustmentPaise": 7,
+     "amountPaise": 7,
+     "status": "pending",
+     "createdAt": "2027-01-04T10:00:00.000Z",
+     "settledAt": null,
+     "reference": null
+    }
+   ],
+   "nextCursor": null
+  }
+ ],
+ "tickets": [
+  {
+   "items": [
+    {
+     "id": "text",
+     "number": "text",
+     "topic": "order",
+     "status": "open",
+     "orderId": "text",
+     "createdAt": "2027-01-04T10:00:00.000Z",
+     "messages": [
+      {
+       "at": "2027-01-04T10:00:00.000Z",
+       "from": "you",
+       "body": "text"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "id": "text",
+     "number": "text",
+     "topic": "order",
+     "status": "open",
+     "orderId": null,
+     "createdAt": "2027-01-04T10:00:00.000Z",
+     "messages": [
+      {
+       "at": "2027-01-04T10:00:00.000Z",
+       "from": "you",
+       "body": "text"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "catalog": [
+  {
+   "items": [
+    {
+     "productId": "text",
+     "sku": "text",
+     "name": "text",
+     "size": "text",
+     "brandName": "text",
+     "mrpPaise": 7,
+     "offered": true
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "productId": "text",
+     "sku": "text",
+     "name": "text",
+     "size": "text",
+     "brandName": "text",
+     "mrpPaise": 7,
+     "offered": true
+    }
+   ]
+  }
+ ],
+ "config": [
+  {
+   "currency": "text",
+   "supportPhone": "text",
+   "whatsappNumber": "text",
+   "pickupFeePaise": 7,
+   "pickupRadiusKm": 7,
+   "deliveryMinPerTyrePaise": 7,
+   "holdMinutes": 7,
+   "quoteMinutes": 7,
+   "maxQtyPerItem": 7,
+   "maxQtyBySegment": "text",
+   "deliverySlabs": [
+    {
+     "uptoKm": 7,
+     "perTyrePaise": 7
+    }
+   ],
+   "sameDayBufferMinutes": 7,
+   "segments": [
+    "two_wheeler"
+   ],
+   "conditions": [
+    "new"
+   ],
+   "vehicleYearMin": 7,
+   "vehicleYearMax": 7,
+   "returnPolicy": "text",
+   "exchangePolicy": "text",
+   "extras": [
+    {
+     "code": "text",
+     "name": "text",
+     "description": "text",
+     "perTyre": true,
+     "pricePaise": 7,
+     "wasPaise": 7
+    }
+   ],
+   "banners": [
+    {
+     "title": "text",
+     "body": "text",
+     "link": "text"
+    }
+   ]
+  },
+  {
+   "currency": "text",
+   "supportPhone": "text",
+   "whatsappNumber": "text",
+   "pickupFeePaise": 7,
+   "pickupRadiusKm": 7,
+   "deliveryMinPerTyrePaise": 7,
+   "holdMinutes": 7,
+   "quoteMinutes": 7,
+   "maxQtyPerItem": 7,
+   "maxQtyBySegment": "text",
+   "deliverySlabs": [
+    {
+     "uptoKm": 7,
+     "perTyrePaise": 7
+    }
+   ],
+   "sameDayBufferMinutes": 7,
+   "segments": [
+    "two_wheeler"
+   ],
+   "conditions": [
+    "new"
+   ],
+   "vehicleYearMin": 7,
+   "vehicleYearMax": 7,
+   "returnPolicy": "text",
+   "exchangePolicy": "text",
+   "extras": [
+    {
+     "code": "text",
+     "name": "text",
+     "description": "text",
+     "perTyre": true,
+     "pricePaise": 7,
+     "wasPaise": null
+    }
+   ],
+   "banners": [
+    {
+     "title": "text",
+     "body": "text",
+     "link": null
+    }
+   ]
+  }
+ ]
+}

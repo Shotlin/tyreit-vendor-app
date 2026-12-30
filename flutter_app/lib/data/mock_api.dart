@@ -1,0 +1,406 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'api.dart';
+import 'models.dart';
+import 'sample.dart';
+
+/// Plays the backend in sample mode, keeping the rules of the contract
+/// (`states.md`): stock is held from the moment the customer orders, only a paid
+/// order can be accepted, handover needs the customer's code, and the invoice
+/// must be for exactly what the customer paid.
+class MockApi implements PartnerApi {
+  static const _key = 'tyreit.partner.server.v2';
+
+  /// Demo switch for a phone with no internet.
+  bool offline = false;
+  final Duration delay;
+  final DateTime Function() now;
+  final bool persist;
+  final _events = StreamController<void>.broadcast();
+  final _done = <String>{};
+  late Snapshot _data;
+
+  /// What only the server knows: the codes people will say, by part id.
+  Map<String, String> _codes = {};
+  int _next = 2042, _ids = 0;
+
+  MockApi({this.delay = const Duration(milliseconds: 350), DateTime Function()? clock, this.persist = true}) : now = clock ?? DateTime.now {
+    reset();
+  }
+
+  void reset() {
+    final t = now();
+    _data = Snapshot(
+        partner: samplePartner,
+        personName: demoPerson,
+        personPhone: demoPhone,
+        stock: sampleStock(t),
+        orders: sampleOrders(t),
+        events: const [],
+        settlements: sampleSettlements(t),
+        tickets: const []);
+    _codes = {...sampleCodes};
+    _next = 2042;
+    _done.clear();
+  }
+
+  Future<void> load() async {
+    if (!persist) return;
+    final s = (await SharedPreferences.getInstance()).getString(_key);
+    if (s == null) return;
+    try {
+      final j = (jsonDecode(s) as Map).cast<String, Object?>();
+      _data = Snapshot.fromJson((j['data'] as Map).cast());
+      _codes = (j['codes'] as Map).cast<String, String>();
+      _next = j['next'] as int;
+      _ids = j['ids'] as int;
+      _done.addAll((j['done'] as List).cast());
+    } catch (_) {
+      reset();
+    }
+  }
+
+  Future<void> _save() async {
+    if (!persist) return;
+    await (await SharedPreferences.getInstance())
+        .setString(_key, jsonEncode({'data': _data.toJson(), 'codes': _codes, 'next': _next, 'ids': _ids, 'done': _done.toList()}));
+  }
+
+  Future<void> _net() async {
+    if (delay > Duration.zero) await Future<void>.delayed(delay);
+    if (offline) throw const ApiException(ApiCode.offline);
+  }
+
+  /// One change: check the network, run it, save.
+  Future<void> _do(void Function() change) async {
+    await _net();
+    change();
+    await _save();
+  }
+
+  /// An order action: run once per idempotency key.
+  Future<void> _once(String key, void Function() change) async {
+    await _net();
+    if (_done.contains(key)) return;
+    change();
+    _done.add(key);
+    await _save();
+  }
+
+  String _id(String kind) => '$kind-${++_ids}';
+
+  @override
+  Stream<void> get events => _events.stream;
+
+  @override
+  Future<CodeRequest> requestCode(String phone) async {
+    await _net();
+    // Like the real server, a number is only refused when the code is checked.
+    return CodeRequest(phone, demoCode);
+  }
+
+  @override
+  Future<void> verifyCode(String requestId, String code, {required String lang}) async {
+    await _net();
+    if (code != demoCode) throw const ApiException(ApiCode.otpInvalid);
+    if (requestId != demoPhone) throw const ApiException(ApiCode.notInvited);
+  }
+
+  @override
+  Future<void> logout() async {}
+
+  @override
+  Future<Snapshot> fetch() async {
+    await _net();
+    final t = now();
+    // The server works out what is stale.
+    _data = _data.copy(stock: [for (final s in _data.stock) s.copy(stale: t.difference(s.stockUpdatedAt) > const Duration(days: 3, hours: 12))]);
+    return _data;
+  }
+
+  PartnerOrder _order(String id) => _data.orders.firstWhere((o) => o.id == id, orElse: () => throw const ApiException(ApiCode.notFound));
+  StockItem _bySku(String sku) => _data.stock.firstWhere((s) => s.sku == sku);
+  StockItem _offer(String offerId) => _data.stock.firstWhere((s) => s.offerId == offerId, orElse: () => throw const ApiException(ApiCode.notFound));
+
+  void _put(PartnerOrder o) => _data = _data.copy(orders: _data.orders.any((e) => e.id == o.id) ? [for (final e in _data.orders) e.id == o.id ? o : e] : [o, ..._data.orders]);
+  void _stock(StockItem s) => _data = _data.copy(stock: [for (final e in _data.stock) e.offerId == s.offerId ? s : e]);
+  void _require(bool ok, [ApiCode code = ApiCode.invalidState]) {
+    if (!ok) throw ApiException(code);
+  }
+
+  void _hold(List<OrderLine> lines, [int sign = 1]) {
+    for (final l in lines) {
+      final s = _bySku(l.sku);
+      final reserved = s.reserved + sign * l.qty;
+      _stock(s.copy(reserved: reserved < 0 ? 0 : reserved));
+    }
+  }
+
+  @override
+  Future<void> confirmStockCheck(String key, String partId, bool available, {String? reason}) => _once(key, () {
+        final o = _order(partId);
+        _require(o.status == PartStatus.awaitingConfirmation);
+        if (available) {
+          _require(o.lines.every((l) => _bySku(l.sku).free >= l.qty), ApiCode.outOfStock);
+          _hold(o.lines);
+          _put(o.copy(status: PartStatus.reserved));
+        } else {
+          _put(o.copy(status: PartStatus.rejected));
+        }
+      });
+
+  @override
+  Future<void> accept(String key, String partId) => _once(key, () {
+        final o = _order(partId);
+        _require(o.status == PartStatus.placed);
+        _put(o.copy(status: PartStatus.accepted));
+      });
+
+  @override
+  Future<void> reject(String key, String partId, String reason) => _once(key, () {
+        final o = _order(partId);
+        _require(o.status == PartStatus.placed || o.status == PartStatus.accepted);
+        _require(reason.trim().length >= 3, ApiCode.validation);
+        _hold(o.lines, -1);
+        _put(o.copy(status: PartStatus.rejected));
+      });
+
+  @override
+  Future<String> upload(String purpose, String fileName, Uint8List bytes) async {
+    await _net();
+    _require(bytes.isNotEmpty && bytes.length <= 8 * 1024 * 1024, ApiCode.validation);
+    return _id('file');
+  }
+
+  @override
+  Future<void> invoice(String key, String partId, {required String fileId, required String invoiceNumber, required int amountPaise}) => _once(key, () {
+        final o = _order(partId);
+        _require(o.paid && o.status != PartStatus.placed && o.status != PartStatus.cancelled && o.status != PartStatus.rejected);
+        _require(!o.invoiceUploaded, ApiCode.conflict);
+        _require(invoiceNumber.trim().isNotEmpty && amountPaise == o.invoiceAmountPaise, ApiCode.validation);
+        _put(o.copy(invoiceUploaded: true));
+      });
+
+  @override
+  Future<void> ready(String key, String partId, {List<String> fileIds = const [], List<String> dotCodes = const []}) => _once(key, () {
+        final o = _order(partId);
+        _require(o.status == PartStatus.accepted);
+        _put(o.copy(status: PartStatus.ready));
+      });
+
+  @override
+  Future<void> dispatch(String key, String partId, {String? otp}) => _once(key, () {
+        final o = _order(partId);
+        _require(o.status == PartStatus.ready && o.destination.type != DestinationType.atPartner);
+        if (o.collectCodeRequired) _require(otp == _codes[partId], ApiCode.otpInvalid);
+        _put(o.copy(status: PartStatus.inTransit));
+      });
+
+  @override
+  Future<void> handover(String key, String partId, String otp) => _once(key, () {
+        final o = _order(partId);
+        _require(o.way == Way.customerCollects || o.way == Way.youDeliver);
+        _require(otp == _codes[partId], ApiCode.otpInvalid);
+        _require(o.status == PartStatus.ready || o.status == PartStatus.inTransit);
+        _fulfil(o);
+      });
+
+  /// The tyres leave the books and the payout is raised.
+  void _fulfil(PartnerOrder o) {
+    for (final l in o.lines) {
+      final s = _bySku(l.sku);
+      _stock(s.copy(onHand: s.onHand < l.qty ? 0 : s.onHand - l.qty, reserved: s.reserved < l.qty ? 0 : s.reserved - l.qty));
+    }
+    _put(o.copy(status: PartStatus.fulfilled));
+    _data = _data.copy(settlements: [
+      Settlement(id: _id('set'), partId: o.id, orderNumber: o.orderNumber, netPaise: o.netPayablePaise, status: SettlementStatus.pending, createdAt: now()),
+      ..._data.settlements,
+    ]);
+  }
+
+  @override
+  Future<void> ackEvent(String eventId) => _do(() => _data = _data.copy(events: [for (final e in _data.events) e.id == eventId && e.ackedAt == null ? e.acked(now()) : e]));
+
+  @override
+  Future<void> updateStock(String offerId, {int? onHand, int? damaged, bool? sellAtMrp, int? proposedNetPricePaise}) => _do(() {
+        final s = _offer(offerId);
+        _require((onHand ?? 0) >= 0 && (damaged ?? 0) >= 0, ApiCode.validation);
+        _stock(s.copy(
+            onHand: onHand,
+            damaged: damaged,
+            sellAtMrp: sellAtMrp,
+            proposedNetPricePaise: proposedNetPricePaise,
+            stockUpdatedAt: onHand == null ? null : now(),
+            stale: onHand == null ? null : false));
+      });
+
+  @override
+  Future<void> confirmStock(String offerId) => _do(() => _stock(_offer(offerId).copy(stockUpdatedAt: now(), stale: false)));
+
+  @override
+  Future<BulkResult> bulkStock(Map<String, int> onHandBySku) async {
+    var updated = 0;
+    final unknown = <String>[];
+    await _do(() {
+      for (final e in onHandBySku.entries) {
+        final s = _data.stock.where((s) => s.sku == e.key).firstOrNull;
+        if (s == null) {
+          unknown.add(e.key);
+        } else {
+          _stock(s.copy(onHand: e.value, stockUpdatedAt: now(), stale: false));
+          updated++;
+        }
+      }
+    });
+    return BulkResult(updated, unknown);
+  }
+
+  @override
+  Future<List<CatalogItem>> catalog(String query) async {
+    await _net();
+    String plain(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final offered = {for (final s in _data.stock) s.sku};
+    return [
+      for (final p in [...extraProducts, ...products])
+        if (plain('${p.sku}${p.name}${p.size}').contains(plain(query)))
+          CatalogItem(productId: 'product-${p.sku}', sku: p.sku, name: p.name, size: p.size, brandName: 'CEAT', mrpPaise: p.mrp * 100, offered: offered.contains(p.sku), condition: p.condition),
+    ];
+  }
+
+  @override
+  Future<void> addOffer({required String productId, required int netPricePaise, required int onHand, String? retreader, String? inspectionNote}) => _do(() {
+        final p = productBySku(productId.replaceFirst('product-', ''));
+        _require(!_data.stock.any((s) => s.sku == p.sku), ApiCode.conflict);
+        _require(netPricePaise >= 100 && onHand >= 0, ApiCode.validation);
+        if (p.condition != Condition.brandNew) _require((retreader ?? '').isNotEmpty && (inspectionNote ?? '').isNotEmpty, ApiCode.validation);
+        _data = _data.copy(stock: [
+          ..._data.stock,
+          StockItem(
+              offerId: 'offer-${p.sku}',
+              productId: productId,
+              sku: p.sku,
+              brandName: 'CEAT',
+              name: p.name,
+              size: p.size,
+              segment: p.segment,
+              condition: p.condition,
+              type: p.type,
+              onHand: onHand,
+              netPricePaise: netPricePaise,
+              mrpPaise: p.mrp * 100,
+              status: OfferStatus.pendingApproval,
+              stockUpdatedAt: now()),
+        ]);
+      });
+
+  void _ticket(String topic, String message) {
+    final n = 101 + _data.tickets.length;
+    _data = _data.copy(tickets: [
+      Ticket(id: 'ticket-$n', number: 'HELP-$n', topic: topic, status: 'open', createdAt: now(), messages: [TicketMessage(now(), 'you', message)]),
+      ..._data.tickets,
+    ]);
+  }
+
+  @override
+  Future<void> openTicket(String topic, String message) => _do(() => _ticket(topic, message));
+
+  @override
+  Future<void> requestProfileChange(String message) => _do(() => _ticket('other', 'Profile change request: $message'));
+
+  @override
+  Future<String> statement(DateTime from, DateTime to) async {
+    await _net();
+    final start = DateTime(from.year, from.month, from.day), end = DateTime(to.year, to.month, to.day + 1);
+    final list = _data.settlements.where((s) => !s.createdAt.isBefore(start) && s.createdAt.isBefore(end)).toList().reversed;
+    return [
+      'settlement_id,order,net_rupees,adjustment_rupees,status,reference,created_at',
+      for (final s in list) [s.id, s.orderNumber, s.netPaise / 100, s.adjustmentPaise / 100, s.status.wire, s.reference ?? '', s.createdAt.toUtc().toIso8601String()].join(','),
+      '',
+    ].join('\r\n');
+  }
+
+  // Demo controls: what the rest of the system would do. Tests use them too.
+
+  /// The code the customer or runner of this order will say.
+  String codeFor(String partId) => _codes[partId] ?? '';
+
+  Future<void> _push() async {
+    await _save();
+    _events.add(null);
+  }
+
+  void _event(EventKind kind, PartnerOrder o, String message, {bool needsAck = false}) => _data = _data.copy(events: [
+        ..._data.events,
+        PartnerEvent(id: _id('event'), at: now(), kind: kind, partId: o.id, orderNumber: o.orderNumber, message: message, needsAck: needsAck),
+      ]);
+
+  PartnerOrder _arrive(Product p, int qty, Destination to, PartStatus status, Billing buyer, ServiceType service) {
+    final number = 'TI-${_next++}';
+    final o = sampleOrder(number, now(), [p.line(qty)], to, status, buyer, service: service, collectCode: to.type == DestinationType.collectByRunner);
+    _put(o);
+    _codes[o.id] = '${1000 + _next * 37 % 9000}';
+    return o;
+  }
+
+  Future<String> demoNewOrder() async {
+    final n = _next % 3;
+    final o = _arrive(
+        productBySku(const ['CEAT-18565R15', 'CEAT-10080-17', 'CEAT-16580R14'][n]),
+        n == 1 ? 2 : 4,
+        const [toShop, toImran, byRunner][n],
+        PartStatus.placed,
+        const [buyerAsha, buyerImran, buyerSunil][n],
+        const [ServiceType.partner, ServiceType.delivery, ServiceType.partner][n]);
+    _hold(o.lines);
+    _event(EventKind.newOrder, o, 'New paid order ${o.orderNumber}. Accept it.');
+    await _push();
+    return o.id;
+  }
+
+  /// A customer is waiting to pay until the partner says the tyres are there.
+  Future<String> demoStockCheck() async {
+    final o = _arrive(productBySku('CEAT-145R12'), 4, toShop, PartStatus.awaitingConfirmation, buyerSunil, ServiceType.partner);
+    _event(EventKind.stockCheck, o, 'Please confirm stock for order ${o.orderNumber}.', needsAck: true);
+    await _push();
+    return o.id;
+  }
+
+  /// The customer changes the quantity of an accepted order.
+  Future<bool> demoModify() async {
+    final o = _data.orders.where((o) => o.status == PartStatus.accepted).firstOrNull;
+    if (o == null) return false;
+    final first = o.lines.first;
+    final lines = [first.withQty(first.qty > 1 ? first.qty - 1 : 2), ...o.lines.skip(1)];
+    _hold(o.lines, -1);
+    _hold(lines);
+    _put(o.copy(
+        lines: lines,
+        netPayablePaise: lines.fold<int>(0, (a, l) => a + l.unitNetPaise * l.qty),
+        invoiceAmountPaise: lines.fold<int>(0, (a, l) => a + l.unitPricePaise * l.qty),
+        invoiceUploaded: false));
+    _event(EventKind.orderChanged, o, 'Order ${o.orderNumber} was changed by the customer. Check the items and time.', needsAck: true);
+    await _push();
+    return true;
+  }
+
+  Future<bool> demoCancel() async {
+    final o = _data.orders.where((o) => o.status == PartStatus.accepted || o.status == PartStatus.ready).firstOrNull;
+    if (o == null) return false;
+    _hold(o.lines, -1);
+    _put(o.copy(status: PartStatus.cancelled));
+    _event(EventKind.orderCancelled, o, 'Order ${o.orderNumber} was cancelled. Do not prepare it.', needsAck: true);
+    await _push();
+    return true;
+  }
+
+  /// A customer asks to return or change tyres they already have.
+  Future<bool> demoReturn() async {
+    final o = _data.orders.where((o) => o.delivered).firstOrNull;
+    if (o == null) return false;
+    _event(EventKind.changeRequest, o, 'The customer of order ${o.orderNumber} asked to return or change a tyre.', needsAck: true);
+    await _push();
+    return true;
+  }
+}

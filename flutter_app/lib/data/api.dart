@@ -1,0 +1,167 @@
+import 'dart:math';
+import 'dart:typed_data';
+import 'models.dart';
+
+/// Everything the app asks of the backend goes through this one interface, named
+/// after `Tyre It Backend/contract/`. `MockApi` plays the server in sample mode;
+/// `HttpApi` talks to the real one.
+///
+/// Order actions carry an idempotency [key], reused on a retry, so a lost reply
+/// on a bad network cannot do the same thing twice (spec API-02).
+abstract class PartnerApi {
+  /// POST /v1/auth/otp/request with audience `partner`.
+  Future<CodeRequest> requestCode(String phone);
+
+  /// POST /v1/auth/otp/verify.
+  Future<void> verifyCode(String requestId, String code, {required String lang});
+  Future<void> logout();
+
+  /// The partner's own record, orders, stock, events, payouts and tickets.
+  Future<Snapshot> fetch();
+
+  /// Fires when there is something new to fetch. The real server is also polled.
+  Stream<void> get events;
+
+  Future<void> confirmStockCheck(String key, String partId, bool available, {String? reason});
+  Future<void> accept(String key, String partId);
+  Future<void> reject(String key, String partId, String reason);
+
+  /// POST /v1/files; returns the file id. [purpose] is `invoice` or `proof`.
+  Future<String> upload(String purpose, String fileName, Uint8List bytes);
+  Future<void> invoice(String key, String partId, {required String fileId, required String invoiceNumber, required int amountPaise});
+  Future<void> ready(String key, String partId, {List<String> fileIds, List<String> dotCodes});
+
+  /// Sent out to the customer, or handed to a runner ([otp] is the runner's code).
+  Future<void> dispatch(String key, String partId, {String? otp});
+
+  /// Given to the customer, against the customer's code.
+  Future<void> handover(String key, String partId, String otp);
+  Future<void> ackEvent(String eventId);
+
+  Future<void> updateStock(String offerId, {int? onHand, int? damaged, bool? sellAtMrp, int? proposedNetPricePaise});
+
+  /// "The count is still right."
+  Future<void> confirmStock(String offerId);
+  Future<BulkResult> bulkStock(Map<String, int> onHandBySku);
+  Future<List<CatalogItem>> catalog(String query);
+  Future<void> addOffer({required String productId, required int netPricePaise, required int onHand, String? retreader, String? inspectionNote});
+
+  Future<void> openTicket(String topic, String message);
+  Future<void> requestProfileChange(String message);
+
+  /// Payouts between two days as CSV.
+  Future<String> statement(DateTime from, DateTime to);
+}
+
+class CodeRequest {
+  final String requestId;
+
+  /// Sent only by a development or sample server.
+  final String? devCode;
+  const CodeRequest(this.requestId, [this.devCode]);
+}
+
+class BulkResult {
+  final int updated;
+  final List<String> unknownSkus;
+  const BulkResult(this.updated, [this.unknownSkus = const []]);
+}
+
+/// The contract's error codes that the app tells apart, plus [offline].
+enum ApiCode {
+  offline,
+  validation,
+  unauthenticated,
+  forbidden,
+  notFound,
+  conflict,
+  invalidState,
+  otpInvalid,
+  otpLocked,
+  accountDisabled,
+  notInvited,
+  outOfStock,
+  rateLimited,
+  conditionDisabled,
+  other;
+
+  /// 'OTP_INVALID' becomes [otpInvalid].
+  static ApiCode parse(Object? code) {
+    final name = '$code'.toLowerCase().replaceAllMapped(RegExp(r'_(\w)'), (m) => m[1]!.toUpperCase());
+    return values.firstWhere((v) => v.name == name, orElse: () => other);
+  }
+}
+
+class ApiException implements Exception {
+  final ApiCode code;
+  const ApiException(this.code);
+  @override
+  String toString() => 'ApiException(${code.name})';
+}
+
+/// A fresh random UUID (version 4) for one user action.
+String uuid([Random? random]) {
+  final r = random ?? Random.secure();
+  final b = List<int>.generate(16, (_) => r.nextInt(256));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  final h = [for (final x in b) x.toRadixString(16).padLeft(2, '0')].join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+}
+
+class Snapshot {
+  final PartnerProfile partner;
+
+  /// The signed-in person.
+  final String personName, personPhone;
+  final List<StockItem> stock;
+  final List<PartnerOrder> orders;
+  final List<PartnerEvent> events;
+  final List<Settlement> settlements;
+  final List<Ticket> tickets;
+  final AppConfig config;
+  const Snapshot(
+      {required this.partner,
+      this.personName = '',
+      this.personPhone = '',
+      required this.stock,
+      required this.orders,
+      required this.events,
+      required this.settlements,
+      required this.tickets,
+      this.config = const AppConfig()});
+
+  Snapshot copy({List<StockItem>? stock, List<PartnerOrder>? orders, List<PartnerEvent>? events, List<Settlement>? settlements, List<Ticket>? tickets}) => Snapshot(
+      partner: partner,
+      personName: personName,
+      personPhone: personPhone,
+      stock: stock ?? this.stock,
+      orders: orders ?? this.orders,
+      events: events ?? this.events,
+      settlements: settlements ?? this.settlements,
+      tickets: tickets ?? this.tickets,
+      config: config);
+
+  Map<String, Object?> toJson() => {
+        'partner': partner.toJson(),
+        'personName': personName,
+        'personPhone': personPhone,
+        'stock': [for (final s in stock) s.toJson()],
+        'orders': [for (final o in orders) o.toJson()],
+        'events': [for (final e in events) e.toJson()],
+        'settlements': [for (final s in settlements) s.toJson()],
+        'tickets': [for (final t in tickets) t.toJson()],
+        'config': config.toJson(),
+      };
+
+  static Snapshot fromJson(Map<String, Object?> j) => Snapshot(
+      partner: PartnerProfile.fromJson((j['partner'] as Map).cast()),
+      personName: j['personName'] as String? ?? '',
+      personPhone: j['personPhone'] as String? ?? '',
+      stock: jsonList(j['stock'], StockItem.fromJson),
+      orders: jsonList(j['orders'], PartnerOrder.fromJson),
+      events: jsonList(j['events'], PartnerEvent.fromJson),
+      settlements: jsonList(j['settlements'], Settlement.fromJson),
+      tickets: jsonList(j['tickets'], Ticket.fromJson),
+      config: AppConfig.fromJson((j['config'] as Map? ?? const {}).cast()));
+}

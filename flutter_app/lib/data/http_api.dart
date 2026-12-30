@@ -1,0 +1,237 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'api.dart';
+import 'models.dart';
+
+/// The real backend, as `Tyre It Backend/contract/openapi.json` describes it.
+/// Built with `--dart-define=API_URL=http://localhost:4400`.
+class HttpApi implements PartnerApi {
+  static const _k = 'tyreit.partner.session.v1';
+  final Uri base;
+  final http.Client client;
+  final Duration timeout;
+  String? _access, _refresh, _phone, _name;
+  Future<bool>? _refreshing;
+  final _events = StreamController<void>.broadcast();
+
+  HttpApi(String url, {http.Client? client, this.timeout = const Duration(seconds: 25)})
+      : base = Uri.parse(url.endsWith('/') ? url.substring(0, url.length - 1) : url),
+        client = client ?? http.Client();
+
+  bool get signedIn => _refresh != null;
+
+  Future<void> load() async {
+    final s = (await SharedPreferences.getInstance()).getString(_k);
+    if (s == null) return;
+    try {
+      final j = (jsonDecode(s) as Map).cast<String, Object?>();
+      _access = j['access'] as String?;
+      _refresh = j['refresh'] as String?;
+      _phone = j['phone'] as String?;
+      _name = j['name'] as String?;
+    } catch (_) {/* sign in again */}
+  }
+
+  Future<void> _keep(Map<String, Object?> tokens) async {
+    final user = (tokens['user'] as Map).cast<String, Object?>();
+    _access = tokens['accessToken'] as String;
+    _refresh = tokens['refreshToken'] as String;
+    _phone = user['phone'] as String?;
+    _name = user['name'] as String?;
+    await (await SharedPreferences.getInstance()).setString(_k, jsonEncode({'access': _access, 'refresh': _refresh, 'phone': _phone, 'name': _name}));
+  }
+
+  Future<void> _forget() async {
+    _access = _refresh = _phone = _name = null;
+    await (await SharedPreferences.getInstance()).remove(_k);
+  }
+
+  /// One request. A network failure is [ApiCode.offline]; an expired access
+  /// token is renewed once and the request repeated.
+  Future<http.Response> _send(String method, String path, {Object? json, Uint8List? bytes, String? type, Map<String, String>? query, String? key, bool auth = true, bool again = false}) async {
+    final request = http.Request(method, base.replace(path: '${base.path}$path', queryParameters: query));
+    if (auth && _access != null) request.headers['authorization'] = 'Bearer $_access';
+    if (key != null) request.headers['idempotency-key'] = key;
+    if (json != null) {
+      request.headers['content-type'] = 'application/json';
+      request.body = jsonEncode(json);
+    } else if (bytes != null) {
+      request.headers['content-type'] = type!;
+      request.bodyBytes = bytes;
+    }
+    final http.Response response;
+    try {
+      response = await http.Response.fromStream(await client.send(request).timeout(timeout)).timeout(timeout);
+    } catch (_) {
+      throw const ApiException(ApiCode.offline);
+    }
+    if (response.statusCode < 300) return response;
+    var code = ApiCode.other;
+    try {
+      code = ApiCode.parse(((jsonDecode(utf8.decode(response.bodyBytes)) as Map)['error'] as Map)['code']);
+    } catch (_) {/* not the contract's error shape */}
+    if (auth && code == ApiCode.unauthenticated) {
+      if (!again && await _renew()) return _send(method, path, json: json, bytes: bytes, type: type, query: query, key: key, again: true);
+      await _forget();
+    }
+    throw ApiException(code);
+  }
+
+  /// The refresh token works once, so only one renewal may run at a time.
+  Future<bool> _renew() => _refreshing ??= () async {
+        final token = _refresh;
+        if (token == null) return false;
+        try {
+          await _keep(await _json('POST', '/v1/auth/refresh', json: {'refreshToken': token}, auth: false));
+          return true;
+        } on ApiException catch (e) {
+          if (e.code == ApiCode.offline) rethrow;
+          return false;
+        }
+      }()
+          .whenComplete(() => _refreshing = null);
+
+  Future<Map<String, Object?>> _json(String method, String path, {Object? json, Uint8List? bytes, String? type, Map<String, String>? query, String? key, bool auth = true}) async {
+    final r = await _send(method, path, json: json, bytes: bytes, type: type, query: query, key: key, auth: auth);
+    try {
+      return (jsonDecode(utf8.decode(r.bodyBytes)) as Map).cast<String, Object?>();
+    } catch (_) {
+      throw const ApiException(ApiCode.other);
+    }
+  }
+
+  /// Follows `nextCursor` until the end, or [max] pages.
+  Future<List<T>> _pages<T>(String path, T Function(Map<String, Object?>) of, {int max = 5}) async {
+    final all = <T>[];
+    String? cursor;
+    for (var i = 0; i < max; i++) {
+      final j = await _json('GET', path, query: {'limit': '100', 'cursor': ?cursor});
+      all.addAll(jsonList(j['items'], of));
+      cursor = j['nextCursor'] as String?;
+      if (cursor == null) break;
+    }
+    return all;
+  }
+
+  @override
+  Stream<void> get events => _events.stream;
+
+  @override
+  Future<CodeRequest> requestCode(String phone) async {
+    final j = await _json('POST', '/v1/auth/otp/request', json: {'phone': phone, 'audience': 'partner'}, auth: false);
+    return CodeRequest(j['requestId'] as String, j['devCode'] as String?);
+  }
+
+  @override
+  Future<void> verifyCode(String requestId, String code, {required String lang}) async {
+    final j = await _json('POST', '/v1/auth/otp/verify', json: {'requestId': requestId, 'code': code, 'lang': lang, 'device': 'Tyre It Partner'}, auth: false);
+    if ((j['user'] as Map?)?['role'] != 'dealer') throw const ApiException(ApiCode.notInvited);
+    await _keep(j);
+  }
+
+  @override
+  Future<void> logout() async {
+    try {
+      await _send('POST', '/v1/auth/logout', json: const <String, Object?>{});
+    } on ApiException {/* the session ends here either way */}
+    await _forget();
+  }
+
+  @override
+  Future<Snapshot> fetch() async {
+    if (_refresh == null) throw const ApiException(ApiCode.unauthenticated);
+    // The first call renews the token if it has expired, before the rest run together.
+    final partner = PartnerProfile.fromJson(await _json('GET', '/v1/partner/me'));
+    final (orders, stock, events, settlements, tickets, config) = await (
+      _pages('/v1/partner/orders', PartnerOrder.fromJson),
+      _pages('/v1/partner/stock', StockItem.fromJson, max: 20),
+      _json('GET', '/v1/partner/events', query: {'limit': '100'}),
+      _pages('/v1/partner/settlements', Settlement.fromJson),
+      _json('GET', '/v1/tickets'),
+      _json('GET', '/v1/config', auth: false),
+    ).wait;
+    return Snapshot(
+        partner: partner,
+        personName: _name ?? '',
+        personPhone: _phone ?? '',
+        orders: orders,
+        stock: stock,
+        events: jsonList(events['items'], PartnerEvent.fromJson),
+        settlements: settlements,
+        tickets: jsonList(tickets['items'], Ticket.fromJson),
+        config: AppConfig.fromJson(config));
+  }
+
+  Future<void> _order(String key, String partId, String action, Map<String, Object?> body) => _send('POST', '/v1/partner/orders/$partId/$action', json: body, key: key);
+
+  @override
+  Future<void> confirmStockCheck(String key, String partId, bool available, {String? reason}) => _order(key, partId, 'confirm-stock', {'available': available, 'reason': ?reason});
+  @override
+  Future<void> accept(String key, String partId) => _order(key, partId, 'accept', const {});
+  @override
+  Future<void> reject(String key, String partId, String reason) => _order(key, partId, 'reject', {'reason': reason});
+
+  static const _types = {'pdf': 'application/pdf', 'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg'};
+
+  @override
+  Future<String> upload(String purpose, String fileName, Uint8List bytes) async {
+    final type = _types[fileName.split('.').last.toLowerCase()] ?? 'image/jpeg';
+    final j = await _json('POST', '/v1/files', bytes: bytes, type: type, query: {'purpose': purpose});
+    return j['fileId'] as String;
+  }
+
+  @override
+  Future<void> invoice(String key, String partId, {required String fileId, required String invoiceNumber, required int amountPaise}) =>
+      _order(key, partId, 'invoice', {'fileId': fileId, 'invoiceNumber': invoiceNumber, 'amountPaise': amountPaise});
+
+  @override
+  Future<void> ready(String key, String partId, {List<String> fileIds = const [], List<String> dotCodes = const []}) =>
+      _order(key, partId, 'ready', {if (fileIds.isNotEmpty) 'fileIds': fileIds, if (dotCodes.isNotEmpty) 'dotCodes': dotCodes});
+
+  @override
+  Future<void> dispatch(String key, String partId, {String? otp}) => _order(key, partId, 'dispatch', {'otp': ?otp});
+
+  @override
+  Future<void> handover(String key, String partId, String otp) => _order(key, partId, 'handover', {'otp': otp});
+
+  @override
+  Future<void> ackEvent(String eventId) => _send('POST', '/v1/partner/events/$eventId/ack', json: const <String, Object?>{});
+
+  @override
+  Future<void> updateStock(String offerId, {int? onHand, int? damaged, bool? sellAtMrp, int? proposedNetPricePaise}) =>
+      _send('PATCH', '/v1/partner/stock/$offerId', json: {'onHand': ?onHand, 'damaged': ?damaged, 'sellAtMrp': ?sellAtMrp, 'proposedNetPricePaise': ?proposedNetPricePaise});
+
+  @override
+  Future<void> confirmStock(String offerId) => _send('POST', '/v1/partner/stock/$offerId/confirm', json: const <String, Object?>{});
+
+  @override
+  Future<BulkResult> bulkStock(Map<String, int> onHandBySku) async {
+    final j = await _json('POST', '/v1/partner/stock/bulk', json: {
+      'rows': [for (final e in onHandBySku.entries) {'sku': e.key, 'onHand': e.value}]
+    });
+    return BulkResult((j['updated'] as num).toInt(), [for (final e in j['errors'] as List) '${(e as Map)['sku']}']);
+  }
+
+  @override
+  Future<List<CatalogItem>> catalog(String query) async =>
+      jsonList((await _json('GET', '/v1/partner/catalog', query: query.isEmpty ? null : {'q': query}))['items'], CatalogItem.fromJson);
+
+  @override
+  Future<void> addOffer({required String productId, required int netPricePaise, required int onHand, String? retreader, String? inspectionNote}) => _send('POST', '/v1/partner/offers',
+      json: {'productId': productId, 'netPricePaise': netPricePaise, 'onHand': onHand, 'retreader': ?retreader, 'inspectionNote': ?inspectionNote});
+
+  @override
+  Future<void> openTicket(String topic, String message) => _send('POST', '/v1/tickets', json: {'topic': topic, 'message': message});
+
+  @override
+  Future<void> requestProfileChange(String message) => _send('POST', '/v1/partner/profile-change-requests', json: {'message': message});
+
+  @override
+  Future<String> statement(DateTime from, DateTime to) async {
+    String day(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
+    return utf8.decode((await _send('GET', '/v1/partner/statement', query: {'from': day(from), 'to': day(to)})).bodyBytes);
+  }
+}

@@ -1,0 +1,405 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:partner/app.dart';
+import 'package:partner/core/alert.dart';
+import 'package:partner/core/csv.dart';
+import 'package:partner/core/i18n.dart';
+import 'package:partner/core/store.dart';
+import 'package:partner/data/api.dart';
+import 'package:partner/data/mock_api.dart';
+import 'package:partner/data/models.dart';
+import 'package:partner/data/sample.dart';
+import 'package:partner/screens/flows.dart';
+import 'package:partner/screens/stock.dart';
+import 'package:partner/ui/kit.dart';
+import 'package:partner/ui/logo.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// The smallest phone we design for.
+const small = Size(360, 640);
+var now = DateTime(2027, 1, 4, 11, 30);
+late MockApi api;
+
+const car = 'offer-CEAT-18565R15';
+StockItem stock(String sku) => store.bySku(sku)!;
+PartnerOrder order(String number) => store.order('part-${number.toLowerCase()}')!;
+
+Future<void> start(WidgetTester tester, {String language = 'en', bool signedIn = true, Size size = small}) async {
+  now = DateTime(2027, 1, 4, 11, 30);
+  SharedPreferences.setMockInitialValues({});
+  Logo.still = true;
+  Every.still = true;
+  Alarm.mute = true;
+  clearNotice();
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  api = MockApi(delay: Duration.zero, clock: () => now, persist: false);
+  store = Store(api, clock: () => now);
+  lang = language;
+  store.chosenLanguage = true;
+  if (signedIn) await store.signIn(demoPhone, demoCode);
+  await tester.pumpWidget(const PartnerApp());
+  await tester.pumpAndSettle();
+}
+
+/// Lets the message banner's timer run out.
+Future<void> finish(WidgetTester tester) async {
+  clearNotice();
+  await tester.pumpWidget(const SizedBox());
+  await tester.pumpAndSettle();
+}
+
+Future<void> tap(WidgetTester tester, Finder f) async {
+  // Lists build their rows only when scrolled near.
+  if (f.evaluate().isEmpty) await tester.scrollUntilVisible(f, 250, scrollable: find.byType(Scrollable).first);
+  await tester.ensureVisible(f.first);
+  await tester.pumpAndSettle();
+  await tester.tap(f.first);
+  await tester.pumpAndSettle();
+}
+
+Finder button(String label) => find.widgetWithText(Btn, label);
+
+Future<void> typeCode(WidgetTester tester, String code) async {
+  for (final d in code.split('')) {
+    await tap(tester, find.descendant(of: find.byType(BottomSheet), matching: find.widgetWithText(InkWell, d)));
+  }
+}
+
+/// Puts the ringing page aside, to work on the other screens.
+Future<void> later(WidgetTester tester) => tap(tester, find.text(t('Stop ringing, look later')));
+
+Future<void> go(WidgetTester tester, String path) async {
+  (tester.widget<MaterialApp>(find.byType(MaterialApp)).routerConfig! as dynamic).go(path);
+  await tester.pumpAndSettle();
+}
+
+Future<void> addBill(WidgetTester tester) async {
+  await tap(tester, button('Add your bill'));
+  await tester.enterText(find.widgetWithText(TextField, 'Bill number'), 'B-104');
+  await tester.pumpAndSettle();
+  await tap(tester, button('Take a photo of the bill'));
+  await tap(tester, button('Send this bill'));
+}
+
+Future<void> pack(WidgetTester tester) async {
+  await tap(tester, button('Packed? Take a photo'));
+  await tap(tester, button('Take photo'));
+  await tap(tester, button('Tyres are ready'));
+}
+
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    // Real letter shapes, so overflow is judged as on a phone.
+    for (final (family, file) in [('Anek', 'AnekLatin'), ('AnekExt', 'AnekExt'), ('AnekDeva', 'AnekDeva'), ('Roboto', 'AnekLatin')]) {
+      await (FontLoader(family)..addFont(rootBundle.load('assets/fonts/$file.ttf'))).load();
+    }
+    fakePick = (_) async => (name: 'photo.jpg', bytes: Uint8List.fromList(const [0]));
+  });
+
+  testWidgets('a new order goes from ring to handover', (tester) async {
+    await start(tester);
+    expect(find.text('NEW ORDER'), findsOneWidget);
+    final before = stock('CEAT-18565R15');
+    // Stock is held from the moment the customer orders.
+    expect((before.free, before.reserved), (8, 4));
+    await tap(tester, button('Yes, I have all 4. Accept'));
+    expect(find.text('NEW ORDER'), findsNothing);
+    expect(order('TI-2041').status, PartStatus.accepted);
+
+    await addBill(tester);
+    expect(order('TI-2041').invoiceUploaded, isTrue);
+    await pack(tester);
+    expect(order('TI-2041').status, PartStatus.ready);
+
+    await tap(tester, button('Give tyres — enter code'));
+    await typeCode(tester, '1111');
+    expect(find.text('Wrong code. Ask again.'), findsOneWidget);
+    expect(order('TI-2041').status, PartStatus.ready);
+    await typeCode(tester, '7314');
+    expect(order('TI-2041').status, PartStatus.fulfilled);
+    final after = stock('CEAT-18565R15');
+    expect((after.onHand, after.reserved, after.free), (before.onHand - 4, 0, 8));
+    expect(store.data!.settlements.first.partId, 'part-ti-2041');
+    await finish(tester);
+  });
+
+  testWidgets('saying no because stock is short also corrects the stock', (tester) async {
+    await start(tester);
+    await tap(tester, button('I cannot take this'));
+    await tap(tester, button('I have only some'));
+    await tap(tester, button('Send'));
+    expect(order('TI-2041').status, PartStatus.rejected);
+    final s = stock('CEAT-18565R15');
+    expect((s.free, s.reserved, s.onHand), (1, 0, 1));
+    await finish(tester);
+  });
+
+  testWidgets('a late order says so and can still be answered', (tester) async {
+    await start(tester);
+    now = now.add(const Duration(minutes: 16));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(const PartnerApp());
+    await tester.pumpAndSettle();
+    expect(find.text('Time is over. Answer now.'), findsWidgets);
+    await tap(tester, button('Yes, I have all 4. Accept'));
+    expect(order('TI-2041').status, PartStatus.accepted);
+    await finish(tester);
+  });
+
+  testWidgets('an order that changed meanwhile is not overwritten', (tester) async {
+    await start(tester);
+    // Tyre It moved it to another partner while the page was open.
+    await api.reject('elsewhere', 'part-ti-2041', 'Moved by operations');
+    await tap(tester, button('Yes, I have all 4. Accept'));
+    expect(order('TI-2041').status, PartStatus.rejected);
+    expect(find.textContaining('This order has changed'), findsOneWidget);
+    expect(find.text('NEW ORDER'), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('without internet an order is not shown as accepted, but stock changes are kept', (tester) async {
+    await start(tester);
+    api.offline = true;
+    await tap(tester, button('Yes, I have all 4. Accept'));
+    expect(order('TI-2041').status, PartStatus.placed);
+    expect(find.textContaining('Nothing was sent'), findsOneWidget);
+    await later(tester);
+
+    store.setFree(car, 7);
+    store.setFree(car, 6);
+    await tester.pumpAndSettle();
+    expect(stock('CEAT-18565R15').free, 6);
+    expect(store.queue.length, 1);
+    expect(find.textContaining('Stock changes are saved'), findsOneWidget);
+
+    api.offline = false;
+    await store.refresh();
+    await tester.pumpAndSettle();
+    expect(store.queue, isEmpty);
+    final server = (await api.fetch()).stock.firstWhere((s) => s.offerId == car);
+    expect((server.free, server.onHand), (6, 10));
+    await finish(tester);
+  });
+
+  testWidgets('a cancelled order must be seen and gives the stock back', (tester) async {
+    await start(tester);
+    await later(tester);
+    final held = stock('CEAT-10080-17').reserved;
+    await api.demoCancel();
+    await tester.pumpAndSettle();
+    expect(find.text('ORDER CANCELLED'), findsOneWidget);
+    expect(stock('CEAT-10080-17').reserved, held - 2);
+    await tap(tester, button('OK, I will not send it'));
+    expect(store.unseen, isEmpty);
+    expect(find.text('ORDER CANCELLED'), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('a changed order asks for a new bill', (tester) async {
+    await start(tester);
+    await later(tester);
+    await api.demoModify();
+    await tester.pumpAndSettle();
+    expect(find.text('ORDER CHANGED'), findsOneWidget);
+    await tap(tester, button('OK, I have seen this'));
+    final o = order('TI-2038');
+    expect((o.units, o.status, o.invoiceUploaded), (1, PartStatus.accepted, false));
+    expect(stock('CEAT-10080-17').reserved, 1);
+    expect(button('Add your bill'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('a stock question holds the tyres on yes', (tester) async {
+    await start(tester);
+    await later(tester);
+    final id = await api.demoStockCheck();
+    await tester.pumpAndSettle();
+    expect(find.text('DO YOU HAVE THESE?'), findsOneWidget);
+    final before = stock('CEAT-145R12');
+    await tap(tester, button('Yes, I have all 4. Accept'));
+    expect(store.order(id)!.status, PartStatus.reserved);
+    expect(stock('CEAT-145R12').reserved, before.reserved + 4);
+    expect(find.text('DO YOU HAVE THESE?'), findsNothing);
+    expect(store.data!.events.single.ackedAt, isNotNull);
+    await finish(tester);
+  });
+
+  testWidgets('a stock question answered no empties that stock', (tester) async {
+    await start(tester);
+    await later(tester);
+    final id = await api.demoStockCheck();
+    await tester.pumpAndSettle();
+    await tap(tester, button('I cannot take this'));
+    await tap(tester, button('I do not have this tyre'));
+    expect(store.order(id)!.status, PartStatus.rejected);
+    expect(stock('CEAT-145R12').free, 0);
+    await finish(tester);
+  });
+
+  testWidgets('a return request is shown until seen', (tester) async {
+    await start(tester);
+    await later(tester);
+    await api.demoReturn();
+    await tester.pumpAndSettle();
+    expect(find.text('RETURN OR CHANGE'), findsOneWidget);
+    await tap(tester, button('OK, I have seen this'));
+    expect(store.unseen, isEmpty);
+    await finish(tester);
+  });
+
+  testWidgets('a runner gets the tyres against their code', (tester) async {
+    await start(tester);
+    await later(tester);
+    await go(tester, '/order/part-ti-2035');
+    await tap(tester, button('Give to runner — enter code'));
+    await typeCode(tester, '4821');
+    expect(order('TI-2035').status, PartStatus.inTransit);
+    expect(find.textContaining('Nothing more to do'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('a delivery is started and closed with the customer code', (tester) async {
+    await start(tester);
+    await later(tester);
+    await go(tester, '/order/part-ti-2038');
+    await addBill(tester);
+    await pack(tester);
+    await tap(tester, button('Start delivery'));
+    expect(order('TI-2038').status, PartStatus.inTransit);
+    await tap(tester, button('Give tyres — enter code'));
+    await typeCode(tester, '5926');
+    expect(order('TI-2038').status, PartStatus.fulfilled);
+    await finish(tester);
+  });
+
+  testWidgets('sign in from the first screen', (tester) async {
+    await start(tester, signedIn: false);
+    await tester.enterText(find.byType(TextField), '9000000000');
+    await tester.pumpAndSettle();
+    await tap(tester, button('Send code'));
+    await tester.enterText(find.byType(TextField), demoCode);
+    await tester.pumpAndSettle();
+    await tap(tester, button('Sign in'));
+    expect(find.textContaining('not invited'), findsOneWidget);
+    await tap(tester, find.text('Change number'));
+    await tap(tester, button('Use the sample number'));
+    await tap(tester, button('Send code'));
+    await tap(tester, button('Use the sample number'));
+    await tap(tester, button('Sign in'));
+    expect(store.signedIn, isTrue);
+    expect(find.text('NEW ORDER'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('checking stock one tyre at a time', (tester) async {
+    await start(tester);
+    await later(tester);
+    final stale = store.stock.where((s) => s.stale).length;
+    expect(stale, greaterThan(0));
+    await tap(tester, button('Check stock now'));
+    for (var i = 0; i < stale; i++) {
+      await tap(tester, find.textContaining('Yes, I have'));
+    }
+    expect(find.text('Stock is up to date'), findsOneWidget);
+    expect(store.stock.where((s) => s.stale), isEmpty);
+    await finish(tester);
+  });
+
+  testWidgets('many counts from a file', (tester) async {
+    await start(tester);
+    await later(tester);
+    BulkStock.fakeFile = () async => 'code,brand,name,size,count\n"CEAT-18565R15",CEAT,Milaze,185,20\nnonsense,1\n';
+    await tap(tester, find.text('Stock'));
+    await tap(tester, button('Update many'));
+    await tap(tester, button('Choose the file'));
+    expect(find.textContaining('Rows we could not read: 3'), findsOneWidget);
+    await tap(tester, button('Yes, change them'));
+    final s = stock('CEAT-18565R15');
+    expect((s.free, s.onHand), (20, 24));
+    await finish(tester);
+  });
+
+  testWidgets('a new tyre is offered and waits for approval', (tester) async {
+    await start(tester);
+    await later(tester);
+    await go(tester, '/add');
+    await tap(tester, find.text('205/55 R16'));
+    await tester.enterText(find.widgetWithText(TextField, 'Your price for each (₹)'), '5800');
+    await tester.pumpAndSettle();
+    await tap(tester, button('Send to Tyre It'));
+    final s = stock('CEAT-20555R16');
+    expect((s.status, s.netPricePaise, s.onHand), (OfferStatus.pendingApproval, 580000, 1));
+    await finish(tester);
+  });
+
+  test('the stock sheet reads back what it wrote', () {
+    final list = sampleStock(now);
+    expect(readStockCsv(stockCsv(list), list).changes, isEmpty);
+    expect(readStockCsv(stockCsv(list), list).badRows, isEmpty);
+  });
+
+  test('a retried action happens once', () async {
+    final a = MockApi(delay: Duration.zero, persist: false);
+    await a.reject('same', 'part-ti-2041', 'Out of stock');
+    await a.reject('same', 'part-ti-2041', 'Out of stock');
+    expect((await a.fetch()).stock.firstWhere((s) => s.offerId == car).reserved, 0);
+    expect(uuid(), matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
+    expect(uuid(), isNot(uuid()));
+  });
+
+  test('money and saved data survive', () async {
+    expect(rupees(1234567800), '₹1,23,45,678');
+    expect(rupees(-205000), '−₹2,050');
+    final s = await MockApi(delay: Duration.zero, persist: false).fetch();
+    expect(Snapshot.fromJson(s.toJson()).toJson(), s.toJson());
+  });
+
+  for (final language in ['en', 'hi']) {
+    for (final size in [small, const Size(412, 915), const Size(1280, 800)]) {
+      testWidgets('every page fits: $language ${size.width.round()}', (tester) async {
+        await start(tester, language: language, size: size);
+        // The alert, the reasons, then each page.
+        await tap(tester, button(t('I cannot take this')));
+        await tap(tester, find.byIcon(Icons.arrow_back));
+        await later(tester);
+        for (final path in ['/', '/orders', '/stock', '/money', '/profile', '/order/part-ti-2041', '/order/part-ti-2038', '/order/part-ti-2035', '/order/part-ti-2030', '/check', '/bulk', '/add']) {
+          await go(tester, path);
+          final list = find.byType(ListView);
+          if (list.evaluate().isNotEmpty) {
+            for (var i = 0; i < 8; i++) {
+              await tester.drag(list.first, const Offset(0, -500), warnIfMissed: false);
+              await tester.pumpAndSettle();
+            }
+          }
+          expect(tester.takeException(), isNull, reason: path);
+        }
+        // The task sheets.
+        await go(tester, '/order/part-ti-2038');
+        await tap(tester, button(t('Add your bill')));
+        expect(tester.takeException(), isNull, reason: 'bill');
+        Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+        await go(tester, '/order/part-ti-2035');
+        await tap(tester, button(t('Give to runner — enter code')));
+        expect(tester.takeException(), isNull, reason: 'code');
+        Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+        await go(tester, '/stock');
+        await tap(tester, find.textContaining('185/65 R15'));
+        expect(tester.takeException(), isNull, reason: 'stock item');
+        // The other kinds of ringing page.
+        Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+        await tester.pumpAndSettle();
+        for (final ring in [api.demoStockCheck, api.demoModify, api.demoCancel, api.demoReturn]) {
+          await ring();
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: 'alert');
+          await later(tester);
+        }
+        await finish(tester);
+      });
+    }
+  }
+}

@@ -1,0 +1,524 @@
+/// The shapes of `Tyre It Backend/contract/` that the partner app uses, with the
+/// contract's field and value names. Money is always whole paise.
+library;
+
+/// An enum whose contract spelling differs from its Dart name.
+abstract interface class Wire {
+  String get wire;
+}
+
+T wire<T extends Wire>(List<T> all, Object? value) => all.firstWhere((v) => v.wire == value, orElse: () => all.first);
+
+/// The state of one part (one partner's share of a customer order).
+enum PartStatus implements Wire {
+  awaitingConfirmation('awaiting_confirmation'),
+  reserved('reserved'),
+  placed('placed'),
+  accepted('accepted'),
+  ready('ready'),
+  inTransit('in_transit'),
+  fulfilled('fulfilled'),
+  completed('completed'),
+  rejected('rejected'),
+  cancelled('cancelled');
+
+  const PartStatus(this.wire);
+  @override
+  final String wire;
+}
+
+enum ServiceType implements Wire {
+  partner('partner'),
+  pickup('pickup'),
+  delivery('delivery');
+
+  const ServiceType(this.wire);
+  @override
+  final String wire;
+}
+
+enum DestinationType implements Wire {
+  atPartner('at_partner'),
+  collectByRunner('collect_by_runner'),
+  deliverToCustomer('deliver_to_customer');
+
+  const DestinationType(this.wire);
+  @override
+  final String wire;
+}
+
+enum Segment implements Wire {
+  twoWheeler('two_wheeler'),
+  threeWheeler('three_wheeler'),
+  passengerCar('passenger_car'),
+  scv('scv'),
+  lcv('lcv'),
+  hcv('hcv'),
+  tractor('tractor'),
+  otr('otr');
+
+  const Segment(this.wire);
+  @override
+  final String wire;
+}
+
+enum ProductType implements Wire {
+  tyre('tyre'),
+  tube('tube');
+
+  const ProductType(this.wire);
+  @override
+  final String wire;
+}
+
+enum Condition implements Wire {
+  brandNew('new'),
+  retread('retread'),
+  refurbished('refurbished'),
+  used('used');
+
+  const Condition(this.wire);
+  @override
+  final String wire;
+}
+
+enum OfferStatus implements Wire {
+  pendingApproval('pending_approval'),
+  active('active'),
+  paused('paused'),
+  rejected('rejected');
+
+  const OfferStatus(this.wire);
+  @override
+  final String wire;
+}
+
+enum PartnerStatus implements Wire {
+  draft('draft'),
+  pendingReview('pending_review'),
+  active('active'),
+  suspended('suspended');
+
+  const PartnerStatus(this.wire);
+  @override
+  final String wire;
+}
+
+enum SettlementStatus implements Wire {
+  pending('pending'),
+  processing('processing'),
+  settled('settled'),
+  reversed('reversed'),
+  failed('failed');
+
+  const SettlementStatus(this.wire);
+  @override
+  final String wire;
+}
+
+enum EventKind implements Wire {
+  newOrder('new_order'),
+  orderChanged('order_changed'),
+  orderCancelled('order_cancelled'),
+  changeRequest('change_request'),
+  stockCheck('stock_check'),
+  paymentReceived('payment_received'),
+  payout('payout');
+
+  const EventKind(this.wire);
+  @override
+  final String wire;
+}
+
+DateTime _time(Object? v) => DateTime.parse(v as String).toLocal();
+DateTime? _timeOrNull(Object? v) => v == null ? null : _time(v);
+String? _iso(DateTime? d) => d?.toUtc().toIso8601String();
+int _int(Object? v) => (v as num?)?.toInt() ?? 0;
+Map<String, Object?> _map(Object? v) => (v as Map).cast<String, Object?>();
+List<T> jsonList<T>(Object? v, T Function(Map<String, Object?>) of) => [for (final e in (v as List?) ?? const []) of(_map(e))];
+
+class OrderLine {
+  final String sku, name, size;
+  final int qty, unitNetPaise, unitPricePaise;
+  const OrderLine({required this.sku, required this.name, required this.size, required this.qty, required this.unitNetPaise, required this.unitPricePaise});
+
+  OrderLine withQty(int n) => OrderLine(sku: sku, name: name, size: size, qty: n, unitNetPaise: unitNetPaise, unitPricePaise: unitPricePaise);
+
+  Map<String, Object?> toJson() => {'sku': sku, 'name': name, 'size': size, 'qty': qty, 'unitNetPaise': unitNetPaise, 'unitPricePaise': unitPricePaise};
+  static OrderLine fromJson(Map<String, Object?> j) =>
+      OrderLine(sku: j['sku'] as String, name: j['name'] as String, size: j['size'] as String, qty: _int(j['qty']), unitNetPaise: _int(j['unitNetPaise']), unitPricePaise: _int(j['unitPricePaise']));
+}
+
+class Destination {
+  final DestinationType type;
+  final String? address, locality;
+  final double? lat, lng;
+  const Destination(this.type, {this.address, this.locality, this.lat, this.lng});
+  Map<String, Object?> toJson() => {'type': type.wire, 'address': address, 'locality': locality, 'lat': lat, 'lng': lng};
+  static Destination fromJson(Map<String, Object?> j) => Destination(wire(DestinationType.values, j['type']),
+      address: j['address'] as String?, locality: j['locality'] as String?, lat: (j['lat'] as num?)?.toDouble(), lng: (j['lng'] as num?)?.toDouble());
+}
+
+/// Only what the tax bill and the delivery need (spec DLR-04, DLR-07).
+class Billing {
+  final String name, phone;
+  final String? address;
+  const Billing({required this.name, required this.phone, this.address});
+  Map<String, Object?> toJson() => {'name': name, 'phone': phone, 'address': address};
+  static Billing fromJson(Map<String, Object?> j) => Billing(name: j['name'] as String, phone: j['phone'] as String, address: j['address'] as String?);
+}
+
+/// What the partner does with the tyres, worked out from service and destination.
+enum Way { customerCollects, youDeliver, runnerCollects, fittedHere }
+
+/// `PartnerOrder` in the contract: this partner's part of an order.
+class PartnerOrder {
+  /// The part id, used in every call. [orderNumber] is what people say aloud.
+  final String id, orderNumber;
+  final DateTime createdAt;
+  final PartStatus status;
+  final bool paid;
+  final ServiceType service;
+
+  /// YYYY-MM-DD and "10:00", "12:00-15:00" or "asap".
+  final String date, slot;
+  final DateTime? acceptBy, readyBy;
+  final bool collectCodeRequired;
+  final List<OrderLine> lines;
+  final int netPayablePaise, invoiceAmountPaise;
+  final bool invoiceUploaded;
+  final Destination destination;
+  final Billing? billing;
+
+  const PartnerOrder(
+      {required this.id,
+      required this.orderNumber,
+      required this.createdAt,
+      required this.status,
+      required this.paid,
+      required this.service,
+      required this.date,
+      required this.slot,
+      this.acceptBy,
+      this.readyBy,
+      this.collectCodeRequired = false,
+      required this.lines,
+      required this.netPayablePaise,
+      required this.invoiceAmountPaise,
+      this.invoiceUploaded = false,
+      required this.destination,
+      this.billing});
+
+  int get units => lines.fold(0, (a, l) => a + l.qty);
+
+  Way get way => switch (destination.type) {
+        DestinationType.collectByRunner => Way.runnerCollects,
+        // With a Tyre It driver assigned, the driver takes it from the shop like a runner.
+        DestinationType.deliverToCustomer => collectCodeRequired ? Way.runnerCollects : Way.youDeliver,
+        DestinationType.atPartner => service == ServiceType.pickup ? Way.fittedHere : Way.customerCollects,
+      };
+
+  /// Still alive: not handed over, refused or cancelled.
+  bool get open => switch (status) {
+        PartStatus.fulfilled || PartStatus.completed || PartStatus.rejected || PartStatus.cancelled => false,
+        _ => true,
+      };
+  bool get delivered => status == PartStatus.fulfilled || status == PartStatus.completed;
+
+  /// The moment to sort by: when it must be ready, else when it came.
+  DateTime get due => readyBy ?? createdAt;
+  bool get sameDay => date == '${createdAt.year}-${'${createdAt.month}'.padLeft(2, '0')}-${'${createdAt.day}'.padLeft(2, '0')}';
+
+  PartnerOrder copy({PartStatus? status, List<OrderLine>? lines, int? netPayablePaise, int? invoiceAmountPaise, bool? invoiceUploaded}) => PartnerOrder(
+      id: id,
+      orderNumber: orderNumber,
+      createdAt: createdAt,
+      status: status ?? this.status,
+      paid: paid,
+      service: service,
+      date: date,
+      slot: slot,
+      acceptBy: acceptBy,
+      readyBy: readyBy,
+      collectCodeRequired: collectCodeRequired,
+      lines: lines ?? this.lines,
+      netPayablePaise: netPayablePaise ?? this.netPayablePaise,
+      invoiceAmountPaise: invoiceAmountPaise ?? this.invoiceAmountPaise,
+      invoiceUploaded: invoiceUploaded ?? this.invoiceUploaded,
+      destination: destination,
+      billing: billing);
+
+  Map<String, Object?> toJson() => {
+        'id': id, 'orderNumber': orderNumber, 'createdAt': _iso(createdAt), 'status': status.wire, 'paid': paid, 'service': service.wire, 'date': date, 'slot': slot,
+        'acceptBy': _iso(acceptBy), 'readyBy': _iso(readyBy), 'collectCodeRequired': collectCodeRequired, 'lines': [for (final l in lines) l.toJson()],
+        'netPayablePaise': netPayablePaise, 'invoiceAmountPaise': invoiceAmountPaise, 'invoiceUploaded': invoiceUploaded, 'destination': destination.toJson(), 'billing': billing?.toJson(),
+      };
+
+  static PartnerOrder fromJson(Map<String, Object?> j) => PartnerOrder(
+      id: j['id'] as String,
+      orderNumber: j['orderNumber'] as String,
+      createdAt: _time(j['createdAt']),
+      status: wire(PartStatus.values, j['status']),
+      paid: j['paid'] as bool,
+      service: wire(ServiceType.values, j['service']),
+      date: j['date'] as String,
+      slot: j['slot'] as String,
+      acceptBy: _timeOrNull(j['acceptBy']),
+      readyBy: _timeOrNull(j['readyBy']),
+      collectCodeRequired: j['collectCodeRequired'] as bool? ?? false,
+      lines: jsonList(j['lines'], OrderLine.fromJson),
+      netPayablePaise: _int(j['netPayablePaise']),
+      invoiceAmountPaise: _int(j['invoiceAmountPaise']),
+      invoiceUploaded: j['invoiceUploaded'] as bool? ?? false,
+      destination: Destination.fromJson(_map(j['destination'])),
+      billing: j['billing'] == null ? null : Billing.fromJson(_map(j['billing'])));
+}
+
+/// The contract has no product type on partner stock yet, so a tube is told by its name.
+ProductType productType(Object? type, String name) => type != null
+    ? wire(ProductType.values, type)
+    : RegExp(r'\btube\b', caseSensitive: false).hasMatch(name)
+        ? ProductType.tube
+        : ProductType.tyre;
+
+/// `StockItem` in the contract: this partner's offer of one product.
+class StockItem {
+  final String offerId, productId, sku, brandName, name, size;
+  final Segment segment;
+  final Condition condition;
+  final ProductType type;
+
+  /// Everything on the shelf, the [reserved] units included.
+  final int onHand, reserved, damaged;
+  final int netPricePaise, mrpPaise;
+
+  /// A new net price the partner asked for, waiting for the owner.
+  final int? proposedNetPricePaise;
+  final bool sellAtMrp, stale;
+  final OfferStatus status;
+  final DateTime stockUpdatedAt;
+
+  const StockItem(
+      {required this.offerId,
+      required this.productId,
+      required this.sku,
+      required this.brandName,
+      required this.name,
+      required this.size,
+      required this.segment,
+      this.condition = Condition.brandNew,
+      this.type = ProductType.tyre,
+      required this.onHand,
+      this.reserved = 0,
+      this.damaged = 0,
+      required this.netPricePaise,
+      required this.mrpPaise,
+      this.proposedNetPricePaise,
+      this.sellAtMrp = false,
+      this.stale = false,
+      this.status = OfferStatus.active,
+      required this.stockUpdatedAt});
+
+  /// On the shelf and free to sell.
+  int get free => onHand > reserved ? onHand - reserved : 0;
+
+  StockItem copy({int? onHand, int? reserved, int? damaged, bool? sellAtMrp, bool? stale, DateTime? stockUpdatedAt, int? proposedNetPricePaise}) => StockItem(
+      offerId: offerId,
+      productId: productId,
+      sku: sku,
+      brandName: brandName,
+      name: name,
+      size: size,
+      segment: segment,
+      condition: condition,
+      type: type,
+      onHand: onHand ?? this.onHand,
+      reserved: reserved ?? this.reserved,
+      damaged: damaged ?? this.damaged,
+      netPricePaise: netPricePaise,
+      mrpPaise: mrpPaise,
+      proposedNetPricePaise: proposedNetPricePaise ?? this.proposedNetPricePaise,
+      sellAtMrp: sellAtMrp ?? this.sellAtMrp,
+      stale: stale ?? this.stale,
+      status: status,
+      stockUpdatedAt: stockUpdatedAt ?? this.stockUpdatedAt);
+
+  Map<String, Object?> toJson() => {
+        'offerId': offerId, 'productId': productId, 'sku': sku, 'brandName': brandName, 'name': name, 'size': size, 'segment': segment.wire, 'condition': condition.wire, 'type': type.wire,
+        'onHand': onHand, 'reserved': reserved, 'damaged': damaged, 'netPricePaise': netPricePaise, 'proposedNetPricePaise': proposedNetPricePaise, 'mrpPaise': mrpPaise,
+        'sellAtMrp': sellAtMrp, 'status': status.wire, 'stockUpdatedAt': _iso(stockUpdatedAt), 'stale': stale,
+      };
+
+  static StockItem fromJson(Map<String, Object?> j) => StockItem(
+      offerId: j['offerId'] as String,
+      productId: j['productId'] as String,
+      sku: j['sku'] as String,
+      brandName: j['brandName'] as String,
+      name: j['name'] as String,
+      size: j['size'] as String,
+      segment: wire(Segment.values, j['segment']),
+      condition: wire(Condition.values, j['condition']),
+      type: productType(j['type'], j['name'] as String),
+      onHand: _int(j['onHand']),
+      reserved: _int(j['reserved']),
+      damaged: _int(j['damaged']),
+      netPricePaise: _int(j['netPricePaise']),
+      mrpPaise: _int(j['mrpPaise']),
+      proposedNetPricePaise: (j['proposedNetPricePaise'] as num?)?.toInt(),
+      sellAtMrp: j['sellAtMrp'] as bool? ?? false,
+      stale: j['stale'] as bool? ?? false,
+      status: wire(OfferStatus.values, j['status']),
+      stockUpdatedAt: _time(j['stockUpdatedAt']));
+}
+
+/// A product the partner may start to offer.
+class CatalogItem {
+  final String productId, sku, name, size, brandName;
+  final int mrpPaise;
+  final bool offered;
+  final Condition condition;
+  const CatalogItem(
+      {required this.productId, required this.sku, required this.name, required this.size, required this.brandName, required this.mrpPaise, this.offered = false, this.condition = Condition.brandNew});
+  static CatalogItem fromJson(Map<String, Object?> j) => CatalogItem(
+      productId: j['productId'] as String,
+      sku: j['sku'] as String,
+      name: j['name'] as String,
+      size: j['size'] as String,
+      brandName: j['brandName'] as String,
+      mrpPaise: _int(j['mrpPaise']),
+      offered: j['offered'] as bool? ?? false,
+      condition: wire(Condition.values, j['condition']));
+}
+
+/// `PartnerProfile` in the contract.
+class PartnerProfile {
+  final String id, legalName, phone, address, locality, openHours;
+  final PartnerStatus status;
+  final String? gstin, payoutAccountMasked, whatsapp;
+  final bool payoutReady;
+  final List<String> brands;
+  final int slaMinutes;
+  const PartnerProfile(
+      {required this.id,
+      required this.legalName,
+      required this.status,
+      this.gstin,
+      required this.phone,
+      required this.address,
+      required this.locality,
+      required this.openHours,
+      required this.payoutReady,
+      this.payoutAccountMasked,
+      this.whatsapp,
+      required this.brands,
+      required this.slaMinutes});
+  Map<String, Object?> toJson() => {
+        'id': id, 'legalName': legalName, 'status': status.wire, 'gstin': gstin, 'phone': phone, 'address': address, 'locality': locality, 'openHours': openHours,
+        'payoutReady': payoutReady, 'payoutAccountMasked': payoutAccountMasked, 'whatsapp': whatsapp, 'brands': brands, 'slaMinutes': slaMinutes,
+      };
+  static PartnerProfile fromJson(Map<String, Object?> j) => PartnerProfile(
+      id: j['id'] as String,
+      legalName: j['legalName'] as String,
+      status: wire(PartnerStatus.values, j['status']),
+      gstin: j['gstin'] as String?,
+      phone: j['phone'] as String,
+      address: j['address'] as String,
+      locality: j['locality'] as String,
+      openHours: j['openHours'] as String,
+      payoutReady: j['payoutReady'] as bool? ?? false,
+      payoutAccountMasked: j['payoutAccountMasked'] as String?,
+      whatsapp: j['whatsapp'] as String?,
+      brands: [for (final b in (j['brands'] as List?) ?? const []) '$b'],
+      slaMinutes: _int(j['slaMinutes']));
+}
+
+/// `PartnerEvent`: something that happened. Some must be acknowledged.
+class PartnerEvent {
+  final String id, message;
+  final DateTime at;
+  final EventKind kind;
+  final String? partId, orderNumber;
+  final bool needsAck;
+  final DateTime? ackedAt;
+  const PartnerEvent({required this.id, required this.at, required this.kind, this.partId, this.orderNumber, required this.message, required this.needsAck, this.ackedAt});
+
+  /// A change the partner has to see before going on. A stock check is answered on the order itself.
+  bool get unseen => needsAck && ackedAt == null && (kind == EventKind.orderChanged || kind == EventKind.orderCancelled || kind == EventKind.changeRequest);
+
+  PartnerEvent acked(DateTime when) => PartnerEvent(id: id, at: at, kind: kind, partId: partId, orderNumber: orderNumber, message: message, needsAck: needsAck, ackedAt: when);
+  Map<String, Object?> toJson() => {'id': id, 'at': _iso(at), 'kind': kind.wire, 'partId': partId, 'orderNumber': orderNumber, 'message': message, 'needsAck': needsAck, 'ackedAt': _iso(ackedAt)};
+  static PartnerEvent fromJson(Map<String, Object?> j) => PartnerEvent(
+      id: j['id'] as String,
+      at: _time(j['at']),
+      kind: wire(EventKind.values, j['kind']),
+      partId: j['partId'] as String?,
+      orderNumber: j['orderNumber'] as String?,
+      message: j['message'] as String,
+      needsAck: j['needsAck'] as bool,
+      ackedAt: _timeOrNull(j['ackedAt']));
+}
+
+/// One payout for one part of an order.
+class Settlement {
+  final String id, partId, orderNumber;
+  final int netPaise, adjustmentPaise;
+  final SettlementStatus status;
+  final DateTime createdAt;
+  final DateTime? settledAt;
+  final String? reference;
+  const Settlement(
+      {required this.id, required this.partId, required this.orderNumber, required this.netPaise, this.adjustmentPaise = 0, required this.status, required this.createdAt, this.settledAt, this.reference});
+
+  int get amountPaise => netPaise + adjustmentPaise;
+
+  /// Still to reach the bank.
+  bool get coming => status == SettlementStatus.pending || status == SettlementStatus.processing;
+
+  Map<String, Object?> toJson() => {
+        'id': id, 'partId': partId, 'orderNumber': orderNumber, 'netPaise': netPaise, 'adjustmentPaise': adjustmentPaise, 'amountPaise': amountPaise,
+        'status': status.wire, 'createdAt': _iso(createdAt), 'settledAt': _iso(settledAt), 'reference': reference,
+      };
+  static Settlement fromJson(Map<String, Object?> j) => Settlement(
+      id: j['id'] as String,
+      partId: j['partId'] as String,
+      orderNumber: j['orderNumber'] as String,
+      netPaise: _int(j['netPaise']),
+      adjustmentPaise: _int(j['adjustmentPaise']),
+      status: wire(SettlementStatus.values, j['status']),
+      createdAt: _time(j['createdAt']),
+      settledAt: _timeOrNull(j['settledAt']),
+      reference: j['reference'] as String?);
+}
+
+class TicketMessage {
+  final DateTime at;
+
+  /// 'you' or 'support'.
+  final String from, body;
+  const TicketMessage(this.at, this.from, this.body);
+  Map<String, Object?> toJson() => {'at': _iso(at), 'from': from, 'body': body};
+  static TicketMessage fromJson(Map<String, Object?> j) => TicketMessage(_time(j['at']), j['from'] as String, j['body'] as String);
+}
+
+class Ticket {
+  final String id, number, topic, status;
+  final DateTime createdAt;
+  final List<TicketMessage> messages;
+  const Ticket({required this.id, required this.number, required this.topic, required this.status, required this.createdAt, required this.messages});
+  Map<String, Object?> toJson() => {'id': id, 'number': number, 'topic': topic, 'status': status, 'createdAt': _iso(createdAt), 'messages': [for (final m in messages) m.toJson()]};
+  static Ticket fromJson(Map<String, Object?> j) => Ticket(
+      id: j['id'] as String,
+      number: j['number'] as String,
+      topic: j['topic'] as String,
+      status: j['status'] as String,
+      createdAt: _time(j['createdAt']),
+      messages: jsonList(j['messages'], TicketMessage.fromJson));
+}
+
+/// The parts of `GET /v1/config` the partner app shows.
+class AppConfig {
+  final String supportPhone, whatsappNumber;
+  const AppConfig({this.supportPhone = '', this.whatsappNumber = ''});
+  Map<String, Object?> toJson() => {'supportPhone': supportPhone, 'whatsappNumber': whatsappNumber};
+  static AppConfig fromJson(Map<String, Object?> j) => AppConfig(supportPhone: j['supportPhone'] as String? ?? '', whatsappNumber: j['whatsappNumber'] as String? ?? '');
+}

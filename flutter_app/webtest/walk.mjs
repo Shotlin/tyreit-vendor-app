@@ -1,0 +1,91 @@
+// node walk.mjs [en|hi] [width height] : does each main task in the built website on a small phone,
+// by the names on the buttons, and saves a screenshot of every step into shots/.
+import http from 'node:http'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const require = createRequire(process.env.PLAYWRIGHT_FROM ?? path.join(here, '../../../Tyre It User Application/app/package.json'))
+const { chromium } = require('playwright')
+const lang = process.argv[2] ?? 'en', W = +(process.argv[3] ?? 360), H = +(process.argv[4] ?? 740)
+const root = path.join(here, '../build/web'), out = path.join(here, 'shots', `${lang}-${W}`)
+fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true })
+const hi = Object.fromEntries([...fs.readFileSync(path.join(here, '../lib/data/hi.dart'), 'utf8').matchAll(/^\s*(['"])(.+?)\1: '(.*)',$/gm)].map(m => [m[2], m[3]]))
+const t = s => (lang === 'hi' ? hi[s] ?? s : s)
+
+const types = { '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.html': 'text/html', '.png': 'image/png', '.webp': 'image/webp', '.wav': 'audio/wav', '.ttf': 'font/ttf', '.otf': 'font/otf' }
+const server = http.createServer((q, r) => {
+  let f = path.join(root, decodeURIComponent(q.url.split('?')[0]))
+  if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(root, 'index.html')
+  r.writeHead(200, { 'content-type': types[path.extname(f)] ?? 'application/octet-stream' }); fs.createReadStream(f).pipe(r)
+}).listen(0)
+const url = `http://127.0.0.1:${server.address().port}/`
+const browser = await chromium.launch({ channel: 'chrome' })
+const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 })
+const errors = []
+page.on('pageerror', e => errors.push(e.message))
+page.on('console', m => m.type() === 'error' && errors.push(m.text()))
+const picture = path.join(here, '../assets/img/fitter-thumb.webp')
+page.on('filechooser', c => c.setFiles({ name: 'photo.webp', mimeType: 'image/webp', buffer: fs.readFileSync(picture) }))
+
+const boxes = name => page.evaluate(name => [...document.querySelectorAll('flt-semantics, flt-semantics input, textarea')]
+  .map(e => ({ e, label: (e.getAttribute('aria-label') ?? (e.children.length && e.querySelector('flt-semantics') ? '' : e.textContent) ?? '').trim() }))
+  .filter(x => x.label === name || x.label.startsWith(name + '\n'))
+  .map(x => x.e.getBoundingClientRect()).filter(r => r.width && r.height).map(r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 })), name)
+
+async function tap(name, { last = false, optional = false, under = false } = {}) {
+  const label = t(name)
+  for (let i = 0; i < (optional ? 3 : 40); i++) {
+    const found = await boxes(label)
+    const b = last ? found.at(-1) : found[0]
+    // `under`: something far down a page, which must be scrolled clear of the bottom bar first.
+    const low = under ? H - 100 : H
+    if (b && b.y > 0 && b.y < low) { await page.mouse.click(b.x, b.y); await page.waitForTimeout(900); return }
+    if (i > 6) { await page.mouse.move(W / 2, H / 2); await page.mouse.wheel(0, b && b.y < 0 ? -200 : 200) }
+    await page.waitForTimeout(250)
+  }
+  if (optional) return
+  await page.screenshot({ path: path.join(out, 'fail.png') })
+  const seen = await page.evaluate(() => [...document.querySelectorAll('flt-semantics')].map(e => e.getAttribute('aria-label') ?? (e.querySelector('flt-semantics') ? '' : e.textContent)).filter(Boolean))
+  throw new Error(`cannot find "${label}". On screen: ${seen.join(' | ')}`)
+}
+let n = 0
+const shot = async name => { await page.waitForTimeout(500); await page.screenshot({ path: path.join(out, `${String(++n).padStart(2, '0')}-${name}.png`) }) }
+const code = async digits => { for (const d of digits) await tap(d) }
+// Clicks into a text field by its label and types.
+async function type(label, text) {
+  const box = page.getByRole('textbox', { name: t(label) }).first()
+  await box.click(); await page.waitForTimeout(400); await page.keyboard.type(text, { delay: 30 }); await page.waitForTimeout(600)
+}
+const help = async button => { await tap('Help', { optional: true }); await tap(button, { under: true }); await page.waitForTimeout(600) }
+
+try {
+  await page.goto(url + '?sem=1'); await page.waitForTimeout(3500)
+  await shot('language'); await tap(lang === 'hi' ? 'हिंदी' : 'English')
+  await shot('login'); await tap('Use the sample number'); await tap('Send code'); await tap('Use the sample number'); await tap('Sign in')
+  await page.waitForTimeout(800); await shot('new-order')
+  await tap(t('Yes, I have all {n}. Accept').replace('{n}', '4')); await shot('accepted')
+  await tap('Add your bill'); await shot('bill'); await type('Bill number', 'B-104'); await tap('Choose a PDF or photo'); await shot('bill-picked'); await tap('Send this bill'); await shot('bill-sent')
+  await tap('Packed? Take a photo'); await shot('pack'); await tap('Take photo'); await page.waitForTimeout(1200); await shot('pack-photo'); await tap('Tyres are ready'); await shot('ready')
+  await tap('Give tyres — enter code'); await shot('code'); await code('7314'); await shot('handed-over')
+  await tap('Today'); await shot('today'); await page.mouse.move(W / 2, H / 2); await page.mouse.wheel(0, 2000); await shot('today-end')
+  await tap('Orders'); await shot('orders'); await tap('Finished'); await shot('finished')
+  await tap('Stock'); await shot('stock'); await tap(`${t('Check stock')} (5)`); await shot('check')
+  await tap('Back'); await tap('Update many'); await shot('bulk'); await tap('Back')
+  await tap('Add a tyre to my list', { under: true }); await shot('add'); await tap('CEAT SecuraDrive 205/55 R16'); await type('Your price for each (₹)', '5800'); await shot('add-price'); await tap('Send to Tyre It'); await shot('add-sent'); await tap('Back')
+  await tap('Money'); await shot('money'); await tap(t('Order {id}').replace('{id}', 'TI-2030')); await shot('payment'); await tap('Close', { optional: true }); await tap('Bills'); await shot('bills')
+  await tap('Help'); await shot('help'); await page.mouse.move(W / 2, H / 2); await page.mouse.wheel(0, 2000); await shot('help-end')
+  await help('A new order comes'); await shot('second-order')
+  await tap('I cannot take this'); await shot('why-not'); await tap('I do not have this tyre'); await shot('after-no')
+  await help('A customer asks if you have a tyre'); await shot('stock-question'); await tap(t('Yes, I have all {n}. Accept').replace('{n}', '4')); await shot('held')
+  await help('A customer changes an order'); await shot('changed'); await tap('OK, I have seen this')
+  await help('A customer cancels an order'); await shot('cancelled'); await tap('OK, I will not send it')
+  await help('A customer asks for a return'); await shot('return'); await tap('OK, I have seen this')
+  await help('Pretend there is no internet'); await tap('Back', { optional: true }); await tap('Stock'); await shot('offline')
+} finally {
+  if (errors.length) console.log('errors:', [...new Set(errors)].slice(0, 8))
+  console.log('screenshots in', out, n)
+  await browser.close(); server.close()
+}

@@ -1,0 +1,84 @@
+# Tyre It Partner
+
+The app for Tyre It's service partners (tyre dealers): a website and an Android app from one
+Flutter codebase, in English and Hindi.
+
+## What a dealer does with it
+
+| Screen | Tasks |
+|---|---|
+| Ringing page | New order, stock question, change, cancellation, return. Deadline on top, one green button. |
+| Today | The next thing to do for each open order. |
+| Orders | Accept → add bill → pack and photograph → give tyres with the 4-digit code. |
+| Stock | − and + per tyre, check old counts one by one, many at once from a sheet, add a tyre. |
+| Money | What is coming, what was paid, statement, bills. |
+| Help | Call or write to Tyre It, shop details, language, ring. |
+
+## Run it
+
+All commands are run in `flutter_app/`. Flutter is at `C:\Tools\flutter`.
+
+```powershell
+flutter run -d chrome --web-port 5300
+```
+
+Without an address the app runs in **sample mode**: a pretend server inside the app, with sample
+orders and a "Practice" box under Help that makes new orders, changes and cancellations happen.
+Sign in with `9000000102`, code `246810`.
+
+To use the backend (`../Tyre It Backend`, port 4400):
+
+```powershell
+flutter run -d chrome --web-port 5300 --dart-define=API_URL=http://localhost:4400
+```
+
+## Test
+
+```powershell
+flutter test
+```
+
+```powershell
+flutter test test/live_test.dart --dart-define=LIVE_API=http://localhost:4400
+```
+
+The second one needs the backend running; it only signs in and reads.
+`python test/fixtures/make.py` rebuilds the samples in `test/fixtures/contract.json` after the
+contract changes.
+
+The walkthrough does each main task in the built website on a 360×740 screen and saves a picture
+of every step (it uses the Playwright installed in the customer app's `app/` folder):
+
+```powershell
+node webtest/walk.mjs en 360 740
+```
+
+```powershell
+node webtest/walk.mjs hi 360 740
+```
+
+## Build
+
+```powershell
+flutter build web --release --no-web-resources-cdn --no-wasm-dry-run
+```
+
+```powershell
+flutter build apk --release --target-platform android-arm64,android-arm
+```
+
+Set `--dart-define=API_URL=https://…` for a build that talks to a real server. A release APK
+does not allow plain `http://` addresses.
+
+## Not ready for real use yet
+
+- The phone rings only while the app is open. Ringing when it is closed needs push notifications,
+  which needs a push service account.
+- The APK is signed with the debug key. The Play Store needs your own.
+- The icon and the in-app logo are from the old logo, until the customer app publishes the new one.
+- Not run on a real Android phone: camera, file picker, ring volume.
+
+## Images
+
+`design/tyres-sheet.png` was generated with the Codex image bridge and cut into
+`flutter_app/assets/img/` by `design/cut.py`. `design/icon.py` draws the interim app icon.
