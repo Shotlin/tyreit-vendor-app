@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
@@ -10,6 +11,9 @@ import 'models.dart';
 /// Built with `--dart-define=API_URL=http://localhost:4400`.
 class HttpApi implements PartnerApi {
   static const _k = 'tyreit.partner.session.v1';
+
+  /// The sign-in tokens: on Android encrypted with a key held in the keystore.
+  static const _vault = FlutterSecureStorage();
   final Uri base;
   final http.Client client;
   final Duration timeout;
@@ -24,9 +28,11 @@ class HttpApi implements PartnerApi {
   bool get signedIn => _refresh != null;
 
   Future<void> load() async {
-    final s = (await SharedPreferences.getInstance()).getString(_k);
-    if (s == null) return;
+    // Early builds kept the session in ordinary storage.
+    await (await SharedPreferences.getInstance()).remove(_k);
     try {
+      final s = await _vault.read(key: _k);
+      if (s == null) return;
       final j = (jsonDecode(s) as Map).cast<String, Object?>();
       _access = j['access'] as String?;
       _refresh = j['refresh'] as String?;
@@ -41,12 +47,16 @@ class HttpApi implements PartnerApi {
     _refresh = tokens['refreshToken'] as String;
     _phone = user['phone'] as String?;
     _name = user['name'] as String?;
-    await (await SharedPreferences.getInstance()).setString(_k, jsonEncode({'access': _access, 'refresh': _refresh, 'phone': _phone, 'name': _name}));
+    try {
+      await _vault.write(key: _k, value: jsonEncode({'access': _access, 'refresh': _refresh, 'phone': _phone, 'name': _name}));
+    } catch (_) {/* signed in until the app closes */}
   }
 
   Future<void> _forget() async {
     _access = _refresh = _phone = _name = null;
-    await (await SharedPreferences.getInstance()).remove(_k);
+    try {
+      await _vault.delete(key: _k);
+    } catch (_) {/* the server has ended it either way */}
   }
 
   /// One request. A network failure is [ApiCode.offline]; an expired access

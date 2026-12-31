@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -8,7 +9,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// The real client against answers shaped as the contract describes them.
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+  });
 
   http.Response ok(Object body) => http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
   http.Response fail(int status, String code) => http.Response(jsonEncode({'error': {'code': code, 'message': 'x'}}), status);
@@ -82,5 +86,18 @@ void main() {
         ? ok({'id': 'p', 'legalName': 'x', 'phone': '+91', 'address': 'a', 'locality': 'l', 'openHours': '9-6', 'status': 'active', 'brands': <String>[], 'slaMinutes': 15, 'payoutReady': true})
         : fail(503, 'UNAVAILABLE'));
     await expectLater(api.fetch(), throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCode.unavailable)));
+  });
+
+  test('the sign-in is kept encrypted, survives a restart, and goes on logout', () async {
+    SharedPreferences.setMockInitialValues({'tyreit.partner.session.v1': '{"refresh":"old-plain"}'});
+    final api = await signedIn((r) async => ok({}));
+    final again = HttpApi('http://server.test', client: MockClient((r) async => ok({})));
+    await again.load();
+    expect(again.signedIn, isTrue);
+    expect((await SharedPreferences.getInstance()).getString('tyreit.partner.session.v1'), isNull);
+    await api.logout();
+    final after = HttpApi('http://server.test', client: MockClient((r) async => ok({})));
+    await after.load();
+    expect(after.signedIn, isFalse);
   });
 }

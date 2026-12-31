@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:partner/data/api.dart';
@@ -32,6 +33,7 @@ void say(String line) => print(line); // ignore: avoid_print
 void main() {
   test('a dealer works real orders', () async {
     SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
     final api = HttpApi(url);
     final asked = await api.requestCode('+919000000102');
     await api.verifyCode(asked.requestId, asked.devCode!, lang: 'en');

@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:partner/data/http_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +11,7 @@ const url = String.fromEnvironment('LIVE_API');
 void main() {
   test('the app reads a running server', () async {
     SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
     final api = HttpApi(url);
     final request = await api.requestCode('+919000000102');
     expect(request.devCode, isNotNull, reason: 'only a development server shows its code');
