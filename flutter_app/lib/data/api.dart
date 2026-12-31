@@ -22,6 +22,9 @@ abstract class PartnerApi {
   /// Fires when there is something new to fetch. The real server is also polled.
   Stream<void> get events;
 
+  /// How long to wait before asking for news again; the server says.
+  Duration get pollEvery;
+
   Future<void> confirmStockCheck(String key, String partId, bool available, {String? reason});
   Future<void> accept(String key, String partId);
   Future<void> reject(String key, String partId, String reason);

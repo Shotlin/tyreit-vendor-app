@@ -55,6 +55,11 @@ class Store extends ChangeNotifier {
   Future<void>? _running;
   bool _again = false;
   Timer? _poll;
+  bool _gone = false;
+
+  /// What the server last said and what is on screen, to leave both alone when
+  /// there is no news.
+  Snapshot? _heard, _shown;
 
   Future<void> load() async {
     final s = (await SharedPreferences.getInstance()).getString(_k);
@@ -83,13 +88,19 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Checks for news every 20 seconds while the app is open.
-  void watch() => _poll ??= Timer.periodic(const Duration(seconds: 20), (_) {
-        if (signedIn) refresh();
-      });
+  /// Asks for news while the app is open, as often as the server says.
+  void watch() {
+    if (_gone) return;
+    _poll ??= Timer(api.pollEvery, () async {
+      if (signedIn) await refresh();
+      _poll = null;
+      watch();
+    });
+  }
 
   @override
   void dispose() {
+    _gone = true;
     _poll?.cancel();
     super.dispose();
   }
@@ -128,10 +139,14 @@ class Store extends ChangeNotifier {
           queue = [];
         }
       }
+      final same = identical(fresh, _heard) && identical(data, _shown) && queue.isEmpty && !offline && !trouble && !stuck;
+      _heard = fresh;
+      if (same) return; // nothing to save or draw again
       data = fresh;
       for (final q in queue) {
         _apply(q);
       }
+      _shown = data;
       offline = trouble = false;
     } on ApiException catch (e) {
       if (e.code == ApiCode.unauthenticated) return signOut(expired: true);

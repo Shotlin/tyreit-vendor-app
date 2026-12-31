@@ -82,7 +82,9 @@ void main() {
   });
 
   test('one failed request among those of a refresh is reported as itself', () async {
-    final api = await signedIn((r) async => r.url.path == '/v1/partner/me'
+    final api = await signedIn((r) async => r.url.path == '/v1/partner/sync'
+        ? ok({'cursor': 'c1', 'full': true})
+        : r.url.path == '/v1/partner/me'
         ? ok({'id': 'p', 'legalName': 'x', 'phone': '+91', 'address': 'a', 'locality': 'l', 'openHours': '9-6', 'status': 'active', 'brands': <String>[], 'slaMinutes': 15, 'payoutReady': true})
         : fail(503, 'UNAVAILABLE'));
     await expectLater(api.fetch(), throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCode.unavailable)));
@@ -99,5 +101,37 @@ void main() {
     final after = HttpApi('http://server.test', client: MockClient((r) async => ok({})));
     await after.load();
     expect(after.signedIn, isFalse);
+  });
+
+  test('after the first read only the changes are asked for and merged', () async {
+    final asked = <String>[];
+    var news = <String, Object?>{};
+    Map<String, Object?> order(String id, String status) => {
+          'id': id, 'orderNumber': 'TI-$id', 'createdAt': '2027-01-01T00:00:00Z', 'status': status, 'paid': true, 'service': 'partner', 'date': '2027-01-02', 'slot': '11:00', 'lines': <Object>[],
+          'destination': {'type': 'at_partner'}
+        };
+    const open = {'openNow': true, 'reason': 'open', 'week': <Object>[], 'holidays': <Object>[]};
+    final api = await signedIn((r) async {
+      asked.add(r.url.path.split('/').last + (r.url.queryParameters['since'] == null ? '' : '?since'));
+      return switch (r.url.path) {
+        '/v1/partner/sync' => ok(r.url.queryParameters['since'] == null ? {'cursor': 'c1', 'full': true, 'nextPollSeconds': 30} : news),
+        '/v1/partner/me' => ok({'id': 'p', 'legalName': 'x', 'phone': '+91', 'address': 'a', 'locality': 'l', 'openHours': '9-6', 'status': 'active', 'brands': <String>[], 'slaMinutes': 15, 'payoutReady': true}),
+        '/v1/partner/orders' => ok({'items': [order('1', 'placed'), order('2', 'accepted')]}),
+        '/v1/partner/availability' => ok(open),
+        _ => ok({'items': <Object>[]}),
+      };
+    });
+    final first = await api.fetch();
+    expect(api.pollEvery, const Duration(seconds: 30));
+
+    news = {'cursor': 'c2', 'changed': false, 'full': false, 'availability': open, 'nextPollSeconds': 45};
+    asked.clear();
+    expect(await api.fetch(), same(first));
+    expect(asked, ['sync?since']);
+
+    news = {'cursor': 'c3', 'changed': true, 'full': false, 'availability': open, 'orders': [order('1', 'accepted'), order('3', 'placed')], 'removedOrderIds': ['2'], 'stock': <Object>[], 'jobs': <Object>[], 'events': <Object>[]};
+    final next = await api.fetch();
+    expect([for (final o in next.orders) '${o.id} ${o.status.name}'], ['3 placed', '1 accepted']);
+    expect(asked, ['sync?since', 'sync?since']);
   });
 }

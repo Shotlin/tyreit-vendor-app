@@ -103,7 +103,26 @@ void main() {
 
   for (final language in ['en', 'hi']) {
     for (final language in ['en', 'hi']) {
-    testWidgets('a vehicle booked for fitting goes from arrived to done ($language)', (tester) async {
+    testWidgets('a shop with 2000 tyres opens its stock and counts one', (tester) async {
+    await start(tester);
+    await later(tester);
+    final one = store.stock.first;
+    store.data = store.data!.copy(stock: [
+      one,
+      for (var i = 0; i < 2000; i++) StockItem.fromJson(one.toJson()..['offerId'] = 'offer-$i'..['sku'] = 'SKU-$i'),
+    ]);
+    final watch = Stopwatch()..start();
+    await go(tester, '/stock');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    // Only the rows near the screen are built.
+    expect(find.byType(Stepper2).evaluate().length, lessThan(30));
+    expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
+    await finish(tester);
+  });
+
+  testWidgets('a vehicle booked for fitting goes from arrived to done ($language)', (tester) async {
       await start(tester, language: language);
       await later(tester);
       // The sample booking is at 15:00 today.

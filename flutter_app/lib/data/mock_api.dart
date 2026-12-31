@@ -114,6 +114,9 @@ class MockApi implements PartnerApi {
   Future<void> logout() async {}
 
   @override
+  Duration get pollEvery => const Duration(seconds: 20);
+
+  @override
   Future<Snapshot> fetch() async {
     await _net();
     final t = now();

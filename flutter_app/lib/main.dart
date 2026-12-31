@@ -37,6 +37,8 @@ Future<void> main() async {
   store = Store(api);
   await store.load();
   store.watch();
+  // Back in front: look for news at once.
+  AppLifecycleListener(onResume: store.refresh);
   // ?sem=1 switches on the accessibility tree for the browser walkthrough.
   if (kIsWeb && Uri.base.queryParameters['sem'] == '1') SemanticsBinding.instance.ensureSemantics();
   runApp(const PartnerApp());

@@ -53,6 +53,7 @@ class HttpApi implements PartnerApi {
   }
 
   Future<void> _forget() async {
+    _stale();
     _access = _refresh = _phone = _name = null;
     try {
       await _vault.delete(key: _k);
@@ -143,6 +144,7 @@ class HttpApi implements PartnerApi {
   Future<void> verifyCode(String requestId, String code, {required String lang}) async {
     final j = await _json('POST', '/v1/auth/otp/verify', json: {'requestId': requestId, 'code': code, 'lang': lang, 'device': 'Tyre It Partner'}, auth: false);
     if ((j['user'] as Map?)?['role'] != 'dealer') throw const ApiException(ApiCode.notInvited);
+    _stale();
     await _keep(j);
   }
 
@@ -154,10 +156,71 @@ class HttpApi implements PartnerApi {
     await _forget();
   }
 
+  Snapshot? _last;
+  String? _cursor;
+  DateTime _loaded = DateTime(0);
+  int _pollSeconds = 20;
+
+  @override
+  Duration get pollEvery => Duration(seconds: _pollSeconds.clamp(10, 60));
+
+  /// The next refresh reads everything again.
+  void _stale() => _last = null;
+
+  /// Usually one small request for what changed. Everything is read on the first
+  /// call, when the server asks for it, and now and then for what the changes
+  /// feed does not carry (tickets, shop details, settings).
   @override
   Future<Snapshot> fetch() async {
     if (_refresh == null) throw const ApiException(ApiCode.unauthenticated);
-    // The first call renews the token if it has expired, before the rest run together.
+    final last = _last;
+    if (last != null && _cursor != null && DateTime.now().difference(_loaded) < const Duration(minutes: 10)) {
+      final news = await _json('GET', '/v1/partner/sync', query: {'since': _cursor!});
+      if (news['full'] != true) return _last = await _merge(last, news);
+    }
+    // The cursor is taken first, so nothing that changes while the lists load is missed.
+    // (This call also renews an expired token before the rest run together.)
+    final start = await _json('GET', '/v1/partner/sync');
+    final all = await _loadAll();
+    _cursor = start['cursor'] as String?;
+    _pollSeconds = (start['nextPollSeconds'] as num?)?.toInt() ?? 20;
+    _loaded = DateTime.now();
+    return _last = all;
+  }
+
+  /// [last] with the changes in; the very same object when nothing changed.
+  Future<Snapshot> _merge(Snapshot last, Map<String, Object?> news) async {
+    final availability = Availability.fromJson((news['availability'] as Map).cast());
+    final money = news['moneyChanged'] == true, asked = news['changeRequestsChanged'] == true;
+    final settlements = money ? await _pages('/v1/partner/settlements', Settlement.fromJson) : null;
+    final changes = asked ? jsonList((await _json('GET', '/v1/partner/change-requests'))['items'], ChangeRequest.fromJson) : null;
+    // Only now, so that a failure above asks for the same news again.
+    _cursor = news['cursor'] as String;
+    _pollSeconds = (news['nextPollSeconds'] as num?)?.toInt() ?? 20;
+    if (news['changed'] != true && !money && !asked && jsonEncode(availability.toJson()) == jsonEncode(last.availability.toJson())) return last;
+    final gone = {for (final id in news['removedOrderIds'] as List? ?? const []) '$id'};
+    var events = _upsert(last.events, jsonList(news['events'], PartnerEvent.fromJson), (e) => e.id, atEnd: true);
+    if (events.length > 200) events = events.sublist(events.length - 200);
+    return last.copy(
+        orders: [for (final o in _upsert(last.orders, jsonList(news['orders'], PartnerOrder.fromJson), (o) => o.id)) if (!gone.contains(o.id)) o],
+        stock: _upsert(last.stock, jsonList(news['stock'], StockItem.fromJson), (s) => s.offerId),
+        jobs: _upsert(last.jobs, jsonList(news['jobs'], Job.fromJson), (j) => j.id),
+        events: events,
+        availability: availability,
+        settlements: settlements,
+        changes: changes);
+  }
+
+  /// Replaces what is known by id and adds what is new.
+  static List<T> _upsert<T>(List<T> old, List<T> news, String Function(T) id, {bool atEnd = false}) {
+    if (news.isEmpty) return old;
+    final changed = {for (final n in news) id(n): n};
+    final known = {for (final o in old) id(o)};
+    final added = [for (final n in changed.values) if (!known.contains(id(n))) n];
+    return [if (!atEnd) ...added, for (final o in old) changed[id(o)] ?? o, if (atEnd) ...added];
+  }
+
+  Future<Snapshot> _loadAll() async {
     final partner = PartnerProfile.fromJson(await _json('GET', '/v1/partner/me'));
     // Future.wait, so that one failed request is reported as itself.
     final all = await Future.wait<Object>([
@@ -260,7 +323,10 @@ class HttpApi implements PartnerApi {
       json: {'productId': productId, 'netPricePaise': netPricePaise, 'onHand': onHand, 'retreader': ?retreader, 'inspectionNote': ?inspectionNote});
 
   @override
-  Future<void> openTicket(String topic, String message, {String? orderId}) => _send('POST', '/v1/tickets', json: {'topic': topic, 'message': message, 'orderId': ?orderId});
+  Future<void> openTicket(String topic, String message, {String? orderId}) async {
+    await _send('POST', '/v1/tickets', json: {'topic': topic, 'message': message, 'orderId': ?orderId});
+    _stale();
+  }
 
   @override
   Future<void> updateJob(String jobId, {JobStatus? status, bool? fitmentVerified, String? refusedFitmentReason, String? otp}) =>
@@ -276,7 +342,10 @@ class HttpApi implements PartnerApi {
   Future<void> setHolidays(List<Holiday> holidays) => _send('PUT', '/v1/partner/availability/holidays', json: {'holidays': [for (final h in holidays) h.toJson()]});
 
   @override
-  Future<void> requestProfileChange(String message) => _send('POST', '/v1/partner/profile-change-requests', json: {'message': message});
+  Future<void> requestProfileChange(String message) async {
+    await _send('POST', '/v1/partner/profile-change-requests', json: {'message': message});
+    _stale();
+  }
 
   @override
   Future<String> statement(DateTime from, DateTime to) async {
