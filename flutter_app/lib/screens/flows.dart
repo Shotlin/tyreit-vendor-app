@@ -364,7 +364,7 @@ class _RejectState extends State<RejectReasons> {
     if (e != null) {
       toast(null, errorText(e), bad: true);
     } else {
-      if (offer != null && left != null) store.setFree(offer, left);
+      if (offer != null && left != null) store.countFree(offer, left);
       if (asking) await answerStockEvents(o.id);
     }
     if (mounted) setState(() => busy = false);

@@ -125,7 +125,9 @@ class MockApi implements PartnerApi {
   StockItem _offer(String offerId) => _data.stock.firstWhere((s) => s.offerId == offerId, orElse: () => throw const ApiException(ApiCode.notFound));
 
   void _put(PartnerOrder o) => _data = _data.copy(orders: _data.orders.any((e) => e.id == o.id) ? [for (final e in _data.orders) e.id == o.id ? o : e] : [o, ..._data.orders]);
-  void _stock(StockItem s) => _data = _data.copy(stock: [for (final e in _data.stock) e.offerId == s.offerId ? s : e]);
+  /// A change to a count moves its version on, as the server's does.
+  void _stock(StockItem s) =>
+      _data = _data.copy(stock: [for (final e in _data.stock) e.offerId == s.offerId ? (s.onHand != e.onHand || s.damaged != e.damaged ? s.copy(version: e.version + 1) : s) : e]);
   void _require(bool ok, [ApiCode code = ApiCode.invalidState]) {
     if (!ok) throw ApiException(code);
   }
@@ -233,9 +235,21 @@ class MockApi implements PartnerApi {
       });
 
   @override
-  Future<void> updateStock(String offerId, {int? onHand, int? damaged, bool? sellAtMrp, int? proposedNetPricePaise}) => _do(() {
+  Future<int?> adjustStock(String key, String offerId, {required int delta, int damagedDelta = 0, required String reason}) async {
+    await _once(key, () {
+      final s = _offer(offerId);
+      _require(s.onHand + delta >= 0 && s.damaged + damagedDelta >= 0, ApiCode.conflict);
+      _stock(s.copy(onHand: s.onHand + delta, damaged: s.damaged + damagedDelta, stockUpdatedAt: now(), stale: false));
+    });
+    return _offer(offerId).version;
+  }
+
+  @override
+  Future<int?> updateStock(String offerId, {int? onHand, int? damaged, bool? sellAtMrp, int? proposedNetPricePaise, int? version}) async {
+        await _do(() {
         final s = _offer(offerId);
         _require((onHand ?? 0) >= 0 && (damaged ?? 0) >= 0, ApiCode.validation);
+        _require(version == null || s.version == version, ApiCode.stockChanged);
         _stock(s.copy(
             onHand: onHand,
             damaged: damaged,
@@ -244,18 +258,20 @@ class MockApi implements PartnerApi {
             stockUpdatedAt: onHand == null ? null : now(),
             stale: onHand == null ? null : false));
       });
+        return _offer(offerId).version;
+      }
 
   @override
   Future<void> confirmStock(String offerId) => _do(() => _stock(_offer(offerId).copy(stockUpdatedAt: now(), stale: false)));
 
   @override
-  Future<BulkResult> bulkStock(Map<String, int> onHandBySku) async {
+  Future<BulkResult> bulkStock(Map<String, int> onHandBySku, {Map<String, int> versions = const {}}) async {
     var updated = 0;
     final unknown = <String>[];
     await _do(() {
       for (final e in onHandBySku.entries) {
         final s = _data.stock.where((s) => s.sku == e.key).firstOrNull;
-        if (s == null) {
+        if (s == null || (versions[e.key] != null && versions[e.key] != s.version)) {
           unknown.add(e.key);
         } else {
           _stock(s.copy(onHand: e.value, stockUpdatedAt: now(), stale: false));

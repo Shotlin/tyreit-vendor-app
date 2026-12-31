@@ -129,6 +129,7 @@ String errorText(ApiCode c) => switch (c) {
       ApiCode.unauthenticated => t('Please sign in again.'),
       ApiCode.validation => t('Something was not right. Check and try again.'),
       ApiCode.conditionDisabled => t('These tyres cannot be sold yet.'),
+      ApiCode.stockChanged => t('Please check the count and set it again.'),
       ApiCode.unavailable || ApiCode.internal || ApiCode.idempotencyInProgress || ApiCode.paymentProvider => t('Tyre It is not answering. Try again in a minute.'),
       ApiCode.other => t('It did not work. Try again in a minute.'),
     };

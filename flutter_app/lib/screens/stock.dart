@@ -240,7 +240,7 @@ class _CheckState extends State<CheckStock> {
           ])),
           gap,
           Btn(value == s.free ? t('Yes, I have {n}', {'n': value}) : t('Save {n}', {'n': value}), kind: Kind.green, icon: Icons.check, onTap: () {
-            value == s.free ? store.confirmStock(s.offerId) : store.setFree(s.offerId, value);
+            value == s.free ? store.confirmStock(s.offerId) : store.countFree(s.offerId, value);
             next();
           }),
           gap,

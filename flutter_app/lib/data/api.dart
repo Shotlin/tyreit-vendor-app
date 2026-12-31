@@ -41,11 +41,17 @@ abstract class PartnerApi {
   /// Records the old tyre that came back on an approved return or replacement.
   Future<void> receiveReturn(String key, String changeId, {required ReturnCondition condition, List<String> fileIds});
 
-  Future<void> updateStock(String offerId, {int? onHand, int? damaged, bool? sellAtMrp, int? proposedNetPricePaise});
+  /// Adds [delta] tyres to the shelf (negative takes away) and moves [damagedDelta]
+  /// aside. Sent again with the same [key], it is still done only once.
+  Future<int?> adjustStock(String key, String offerId, {required int delta, int damagedDelta, required String reason});
+
+  /// A full count. With [version], the server refuses it if the count has changed
+  /// since. Returns the new version, as [adjustStock] does.
+  Future<int?> updateStock(String offerId, {int? onHand, int? damaged, bool? sellAtMrp, int? proposedNetPricePaise, int? version});
 
   /// "The count is still right."
   Future<void> confirmStock(String offerId);
-  Future<BulkResult> bulkStock(Map<String, int> onHandBySku);
+  Future<BulkResult> bulkStock(Map<String, int> onHandBySku, {Map<String, int> versions});
   Future<List<CatalogItem>> catalog(String query);
   Future<void> addOffer({required String productId, required int netPricePaise, required int onHand, String? retreader, String? inspectionNote});
 
@@ -86,6 +92,7 @@ enum ApiCode {
   outOfStock,
   rateLimited,
   conditionDisabled,
+  stockChanged,
   unavailable,
   internal,
   idempotencyInProgress,

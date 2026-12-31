@@ -57,7 +57,8 @@
      "sellAtMrp": true,
      "status": "pending_approval",
      "stockUpdatedAt": "2027-01-04T10:00:00.000Z",
-     "stale": true
+     "stale": true,
+     "version": 7
     }
    ],
    "nextCursor": "text"
@@ -77,13 +78,14 @@
      "onHand": 7,
      "reserved": 7,
      "damaged": 7,
-     "netPricePaise": 7,
+     "netPricePaise": null,
      "proposedNetPricePaise": null,
-     "mrpPaise": 7,
+     "mrpPaise": null,
      "sellAtMrp": true,
      "status": "pending_approval",
      "stockUpdatedAt": "2027-01-04T10:00:00.000Z",
-     "stale": true
+     "stale": true,
+     "version": 7
     }
    ],
    "nextCursor": null
@@ -107,6 +109,7 @@
      "collectCodeRequired": true,
      "lines": [
       {
+       "id": "text",
        "sku": "text",
        "name": "text",
        "size": "text",
@@ -153,17 +156,18 @@
      "collectCodeRequired": true,
      "lines": [
       {
+       "id": "text",
        "sku": "text",
        "name": "text",
        "size": "text",
        "type": "tyre",
        "qty": 7,
-       "unitNetPaise": 7,
-       "unitPricePaise": 7
+       "unitNetPaise": null,
+       "unitPricePaise": null
       }
      ],
-     "netPayablePaise": 7,
-     "invoiceAmountPaise": 7,
+     "netPayablePaise": null,
+     "invoiceAmountPaise": null,
      "invoiceUploaded": true,
      "destination": {
       "type": "at_partner",
@@ -223,7 +227,10 @@
      "status": "pending",
      "createdAt": "2027-01-04T10:00:00.000Z",
      "settledAt": "2027-01-04T10:00:00.000Z",
-     "reference": "text"
+     "reference": "text",
+     "expectedOn": "2027-01-04",
+     "holdReason": "invoice_missing",
+     "holdText": "text"
     }
    ],
    "nextCursor": "text"
@@ -240,7 +247,10 @@
      "status": "pending",
      "createdAt": "2027-01-04T10:00:00.000Z",
      "settledAt": null,
-     "reference": null
+     "reference": null,
+     "expectedOn": null,
+     "holdReason": null,
+     "holdText": null
     }
    ],
    "nextCursor": null
@@ -420,7 +430,12 @@
      "link": "text"
     }
    ],
-   "grievanceContact": "text"
+   "grievanceContact": "text",
+   "vendorApp": {
+    "minVersion": "text",
+    "latestVersion": "text",
+    "updateUrl": "text"
+   }
   },
   {
    "currency": "text",
@@ -467,7 +482,12 @@
      "link": null
     }
    ],
-   "grievanceContact": "text"
+   "grievanceContact": "text",
+   "vendorApp": {
+    "minVersion": "text",
+    "latestVersion": "text",
+    "updateUrl": null
+   }
   }
  ]
 }

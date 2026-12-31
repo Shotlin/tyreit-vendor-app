@@ -224,16 +224,25 @@ class HttpApi implements PartnerApi {
       _send('POST', '/v1/partner/change-requests/$changeId/received', json: {'condition': condition.wire, if (fileIds.isNotEmpty) 'fileIds': fileIds}, key: key);
 
   @override
-  Future<void> updateStock(String offerId, {int? onHand, int? damaged, bool? sellAtMrp, int? proposedNetPricePaise}) =>
-      _send('PATCH', '/v1/partner/stock/$offerId', json: {'onHand': ?onHand, 'damaged': ?damaged, 'sellAtMrp': ?sellAtMrp, 'proposedNetPricePaise': ?proposedNetPricePaise});
+  Future<int?> adjustStock(String key, String offerId, {required int delta, int damagedDelta = 0, required String reason}) async {
+    final j = await _json('POST', '/v1/partner/stock/$offerId/adjust', json: {'delta': delta, 'reason': reason, if (damagedDelta != 0) 'damagedDelta': damagedDelta}, key: key);
+    return (j['version'] as num?)?.toInt();
+  }
+
+  @override
+  Future<int?> updateStock(String offerId, {int? onHand, int? damaged, bool? sellAtMrp, int? proposedNetPricePaise, int? version}) async {
+    final j = await _json('PATCH', '/v1/partner/stock/$offerId',
+        json: {'version': ?version, 'onHand': ?onHand, 'damaged': ?damaged, 'sellAtMrp': ?sellAtMrp, 'proposedNetPricePaise': ?proposedNetPricePaise});
+    return (j['version'] as num?)?.toInt();
+  }
 
   @override
   Future<void> confirmStock(String offerId) => _send('POST', '/v1/partner/stock/$offerId/confirm', json: const <String, Object?>{});
 
   @override
-  Future<BulkResult> bulkStock(Map<String, int> onHandBySku) async {
+  Future<BulkResult> bulkStock(Map<String, int> onHandBySku, {Map<String, int> versions = const {}}) async {
     final j = await _json('POST', '/v1/partner/stock/bulk', json: {
-      'rows': [for (final e in onHandBySku.entries) {'sku': e.key, 'onHand': e.value}]
+      'rows': [for (final e in onHandBySku.entries) {'sku': e.key, 'onHand': e.value, 'version': ?versions[e.key]}]
     });
     return BulkResult((j['updated'] as num).toInt(), [for (final e in j['errors'] as List) '${(e as Map)['sku']}']);
   }

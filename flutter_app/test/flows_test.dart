@@ -186,10 +186,12 @@ void main() {
     await later(tester);
 
     store.setFree(car, 7);
+    store.setFree(car, 5);
     store.setFree(car, 6);
     await tester.pumpAndSettle();
     expect(stock('CEAT-18565R15').free, 6);
-    expect(store.queue.length, 1);
+    // The first tap was already tried and keeps its key; the later ones are added together.
+    expect(store.queue.length, 2);
     expect(find.textContaining('Stock changes are saved'), findsOneWidget);
 
     api.offline = false;

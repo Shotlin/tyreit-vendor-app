@@ -304,6 +304,9 @@ class StockItem {
   final OfferStatus status;
   final DateTime stockUpdatedAt;
 
+  /// Goes up each time the count changes; a full count names the one it was made from.
+  final int version;
+
   const StockItem(
       {required this.offerId,
       required this.productId,
@@ -323,12 +326,13 @@ class StockItem {
       this.sellAtMrp = false,
       this.stale = false,
       this.status = OfferStatus.active,
+      this.version = 0,
       required this.stockUpdatedAt});
 
   /// On the shelf and free to sell.
   int get free => onHand > reserved ? onHand - reserved : 0;
 
-  StockItem copy({int? onHand, int? reserved, int? damaged, bool? sellAtMrp, bool? stale, DateTime? stockUpdatedAt, int? proposedNetPricePaise}) => StockItem(
+  StockItem copy({int? onHand, int? reserved, int? damaged, bool? sellAtMrp, bool? stale, DateTime? stockUpdatedAt, int? proposedNetPricePaise, int? version}) => StockItem(
       offerId: offerId,
       productId: productId,
       sku: sku,
@@ -347,12 +351,13 @@ class StockItem {
       sellAtMrp: sellAtMrp ?? this.sellAtMrp,
       stale: stale ?? this.stale,
       status: status,
+      version: version ?? this.version,
       stockUpdatedAt: stockUpdatedAt ?? this.stockUpdatedAt);
 
   Map<String, Object?> toJson() => {
         'offerId': offerId, 'productId': productId, 'sku': sku, 'brandName': brandName, 'name': name, 'size': size, 'segment': segment.wire, 'condition': condition.wire, 'type': type.wire,
         'onHand': onHand, 'reserved': reserved, 'damaged': damaged, 'netPricePaise': netPricePaise, 'proposedNetPricePaise': proposedNetPricePaise, 'mrpPaise': mrpPaise,
-        'sellAtMrp': sellAtMrp, 'status': status.wire, 'stockUpdatedAt': _iso(stockUpdatedAt), 'stale': stale,
+        'sellAtMrp': sellAtMrp, 'status': status.wire, 'stockUpdatedAt': _iso(stockUpdatedAt), 'stale': stale, 'version': version,
       };
 
   static StockItem fromJson(Map<String, Object?> j) => StockItem(
@@ -368,6 +373,7 @@ class StockItem {
       onHand: _int(j['onHand']),
       reserved: _int(j['reserved']),
       damaged: _int(j['damaged']),
+      version: _int(j['version']),
       netPricePaise: _int(j['netPricePaise']),
       mrpPaise: _int(j['mrpPaise']),
       proposedNetPricePaise: (j['proposedNetPricePaise'] as num?)?.toInt(),

@@ -247,15 +247,42 @@ class Store extends ChangeNotifier {
 
   // Stock changes are safe to keep on the phone and send later.
 
-  /// The partner counts what is free to sell; the server holds the whole shelf.
+  // The partner thinks in what is free to sell; the server holds the whole shelf.
+
+  /// A tap on - or +: so many tyres sold or received, on top of whatever the
+  /// count is by the time it arrives.
   void setFree(String offerId, int free) {
-    queue.removeWhere((q) => q['op'] == 'stock' && q['offerId'] == offerId && q['damaged'] == null);
-    _enqueue({'op': 'stock', 'offerId': offerId, 'onHand': free + item(offerId).reserved});
+    final delta = free - item(offerId).free;
+    if (delta != 0) _adjust(offerId, delta, 0, delta < 0 ? 'counter_sale' : 'received');
   }
 
-  void markDamaged(String offerId, int qty) {
+  /// A full count of the shelf. The server refuses it if the count changed
+  /// meanwhile, and the vendor is asked to count again.
+  void countFree(String offerId, int free) {
     final s = item(offerId);
-    _enqueue({'op': 'stock', 'offerId': offerId, 'onHand': s.onHand - qty, 'damaged': s.damaged + qty});
+    queue.removeWhere((q) => q['op'] == 'stock' && q['offerId'] == offerId && q['sent'] != true);
+    _enqueue({'op': 'stock', 'offerId': offerId, 'onHand': free + s.reserved, 'version': s.version});
+  }
+
+  void markDamaged(String offerId, int qty) => _adjust(offerId, -qty, qty, 'damaged');
+
+  void _adjust(String offerId, int delta, int damaged, String reason) {
+    // Taps not yet tried are added together, so a slip and its correction cancel
+    // out. One already tried keeps its key and its numbers, or the server could
+    // not tell a repeat from a new change.
+    final last = queue.where((q) => q['offerId'] == offerId).lastOrNull;
+    if (last != null && last['op'] == 'adjust' && last['sent'] != true && (last['reason'] == 'damaged') == (reason == 'damaged')) {
+      final sum = (last['delta'] as int) + delta;
+      last['delta'] = sum;
+      last['damagedDelta'] = (last['damagedDelta'] as int) + damaged;
+      if (reason != 'damaged') last['reason'] = sum < 0 ? 'counter_sale' : 'received';
+      if (sum == 0 && last['damagedDelta'] == 0) queue.remove(last);
+      _apply({'op': 'adjust', 'offerId': offerId, 'delta': delta, 'damagedDelta': damaged});
+      _changed();
+      refresh();
+      return;
+    }
+    _enqueue({'op': 'adjust', 'offerId': offerId, 'delta': delta, 'damagedDelta': damaged, 'reason': reason, 'key': uuid()});
   }
 
   void confirmStock(String offerId) => _enqueue({'op': 'confirm', 'offerId': offerId});
@@ -263,7 +290,8 @@ class Store extends ChangeNotifier {
   /// New free counts by SKU, from a filled stock sheet.
   void setMany(Map<String, int> freeBySku) => _enqueue({
         'op': 'bulk',
-        'rows': {for (final e in freeBySku.entries) e.key: e.value + (bySku(e.key)?.reserved ?? 0)}
+        'rows': {for (final e in freeBySku.entries) e.key: e.value + (bySku(e.key)?.reserved ?? 0)},
+        'versions': {for (final sku in freeBySku.keys) if (bySku(sku) != null) sku: bySku(sku)!.version},
       });
 
   void _enqueue(Map<String, Object?> op) {
@@ -282,6 +310,10 @@ class Store extends ChangeNotifier {
       final rows = q['op'] == 'bulk' ? q['rows'] as Map : null;
       if (rows != null) return rows.containsKey(s.sku) ? s.copy(onHand: rows[s.sku] as int, stockUpdatedAt: now(), stale: false) : s;
       if (q['offerId'] != s.offerId) return s;
+      if (q['op'] == 'adjust') {
+        final onHand = s.onHand + (q['delta'] as int);
+        return s.copy(onHand: onHand < 0 ? 0 : onHand, damaged: s.damaged + (q['damagedDelta'] as int), stockUpdatedAt: now(), stale: false);
+      }
       return s.copy(onHand: q['onHand'] as int?, damaged: q['damaged'] as int?, stockUpdatedAt: now(), stale: false);
     }
 
@@ -293,14 +325,21 @@ class Store extends ChangeNotifier {
   Future<void> _flush() async {
     while (queue.isNotEmpty) {
       final q = queue.first;
+      if (q['sent'] != true) {
+        q['sent'] = true;
+        await save(); // before it leaves, so a restart cannot change what this key means
+      }
       try {
         switch (q['op']) {
+          case 'adjust':
+            _moved(q['offerId'] as String,
+                await api.adjustStock(q['key'] as String, q['offerId'] as String, delta: q['delta'] as int, damagedDelta: q['damagedDelta'] as int, reason: q['reason'] as String));
           case 'stock':
-            await api.updateStock(q['offerId'] as String, onHand: q['onHand'] as int?, damaged: q['damaged'] as int?);
+            _moved(q['offerId'] as String, await api.updateStock(q['offerId'] as String, onHand: q['onHand'] as int?, damaged: q['damaged'] as int?, version: q['version'] as int?));
           case 'confirm':
             await api.confirmStock(q['offerId'] as String);
           default:
-            final result = await api.bulkStock((q['rows'] as Map).cast());
+            final result = await api.bulkStock((q['rows'] as Map).cast(), versions: (q['versions'] as Map?)?.cast() ?? const {});
             for (final sku in result.unknownSkus) {
               _refuse(_tyreName(bySku(sku)) ?? sku);
             }
@@ -322,6 +361,17 @@ class Store extends ChangeNotifier {
       queue.remove(q);
     }
     stuck = false;
+  }
+
+  /// Our own change moved the version on: later counts made on the old one are
+  /// still good. A jump of more than one means someone else changed it too.
+  void _moved(String offerId, int? version) {
+    if (version == null) return;
+    for (final q in queue) {
+      if (q['op'] == 'stock' && q['offerId'] == offerId && q['version'] == version - 1) q['version'] = version;
+    }
+    final d = data;
+    if (d != null) data = d.copy(stock: [for (final s in d.stock) s.offerId == offerId ? s.copy(version: version) : s]);
   }
 
   String? _tyreName(StockItem? s) => s == null ? null : '${s.name} ${s.size}';
