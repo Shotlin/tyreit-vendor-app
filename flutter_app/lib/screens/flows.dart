@@ -9,6 +9,7 @@ import '../data/mock_api.dart';
 import '../data/models.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
+import 'bill.dart';
 import 'common.dart';
 
 // The small tasks that move an order along. Each is one sheet with one button.
@@ -98,7 +99,14 @@ Future<void> doNext(BuildContext context, PartnerOrder o) async {
   }
 }
 
-Future<void> billSheet(BuildContext context, PartnerOrder o) => sheet(context, title: t('Add your bill'), builder: (_) => _Bill(o));
+Future<void> billSheet(BuildContext context, PartnerOrder o) => sheet(context, title: t('The bill'), builder: (_) => BillChoice(o, own: _Bill(o)));
+
+/// A signature or stamp: a picture only, shrunk, as JPEG where the phone can.
+Future<({String name, Uint8List bytes})?> pickSignature(bool camera) async {
+  if (fakePick != null) return fakePick!(camera);
+  final x = await ImagePicker().pickImage(source: camera ? ImageSource.camera : ImageSource.gallery, maxWidth: 1000, imageQuality: 85);
+  return x == null ? null : (name: x.name, bytes: await x.readAsBytes());
+}
 
 class _Bill extends StatefulWidget {
   final PartnerOrder o;

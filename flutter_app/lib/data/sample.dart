@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'models.dart';
 
 /// Sample data only. Names, sizes, prices and codes are made up until the
@@ -11,7 +13,7 @@ const samplePartner = PartnerProfile(
   id: 'partner-ceat',
   legalName: 'Gupta Tyre House',
   status: PartnerStatus.active,
-  gstin: '09ABCDE1234F1Z5 (sample)',
+  gstin: '09ABCDE1234F1ZY (sample)',
   phone: '0510 244 1100',
   address: 'Gwalior Road, near Sipri Bazar, Jhansi 284003',
   locality: 'Sipri Bazar',
@@ -167,3 +169,32 @@ List<Job> sampleJobs(DateTime now) => [
           work: const ['Wheel balancing'],
           needsCustomerCode: true),
     ];
+
+/// A GSTIN of the right shape with a right check digit, belonging to nobody.
+const sampleGstin = '09ABCDE1234F1ZY';
+
+/// A one-page PDF of plain lines, so the sample server has a bill to share.
+Uint8List samplePdf(List<String> lines) {
+  String plain(String s) => s.replaceAll(RegExp(r'[^\x20-\x7e]'), '?').replaceAllMapped(RegExp(r'[()\\]'), (m) => '\\${m[0]}');
+  final text = [for (var i = 0; i < lines.length; i++) 'BT /F1 ${i == 0 ? 16 : 11} Tf 40 ${800 - i * 22} Td (${plain(lines[i])}) Tj ET'].join('\n');
+  final objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Length ${text.length} >>\nstream\n$text\nendstream',
+  ];
+  final out = StringBuffer('%PDF-1.4\n');
+  final at = <int>[];
+  for (var i = 0; i < objects.length; i++) {
+    at.add(out.length);
+    out.write('${i + 1} 0 obj\n${objects[i]}\nendobj\n');
+  }
+  final table = out.length;
+  out.write('xref\n0 ${objects.length + 1}\n0000000000 65535 f \n');
+  for (final a in at) {
+    out.write('${'$a'.padLeft(10, '0')} 00000 n \n');
+  }
+  out.write('trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n$table\n%%EOF\n');
+  return Uint8List.fromList(latin1.encode(out.toString()));
+}

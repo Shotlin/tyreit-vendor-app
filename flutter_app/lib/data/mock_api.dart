@@ -46,6 +46,111 @@ class MockApi implements PartnerApi {
     _codes = {...sampleCodes};
     _next = 2042;
     _done.clear();
+    _setup = _noSetup;
+    _billed = {};
+  }
+
+  BillSetup _setup = _noSetup;
+
+  /// Order part to bill number, for the bills made here.
+  Map<String, String> _billed = {};
+  static const _noSetup = BillSetup(legalName: 'Gupta Tyre House', address: 'Gwalior Road, near Sipri Bazar, Jhansi 284003', gstin: sampleGstin, stateName: 'Uttar Pradesh');
+
+  @override
+  Future<BillSetup> billSetup() async {
+    await _net();
+    return _setup;
+  }
+
+  @override
+  Future<BillSetup> saveBillSetup(Map<String, Object?> input) async {
+    final gstin = '${input['gstin'] ?? _setup.gstin ?? ''}';
+    final signature = input['signatureFileId'] as String? ?? _setup.signatureFileId;
+    final prefix = '${input['prefix'] ?? ''}';
+    await _do(() {
+      _require(validGstin(gstin) && RegExp(r'^[A-Za-z0-9-]{1,4}$').hasMatch(prefix), ApiCode.validation);
+      _setup = BillSetup(
+          ready: signature != null,
+          legalName: _setup.legalName,
+          address: input['address'] as String? ?? _setup.address,
+          gstin: gstin,
+          stateName: _setup.stateName,
+          tradeName: input['tradeName'] as String?,
+          prefix: prefix,
+          nextNumber: '$prefix/26-27/${'${input['startNumber'] ?? 1}'.padLeft(4, '0')}',
+          signatureFileId: signature,
+          eInvoiceApplies: input['eInvoiceApplies'] == true,
+          compositionScheme: input['compositionScheme'] == true);
+    });
+    return _setup;
+  }
+
+  OrderBill _bill(String partId, {String? name, String? address}) {
+    final o = _order(partId);
+    final number = _billed[partId];
+    final buyer = name ?? o.billing?.name ?? '';
+    final at = address ?? o.billing?.address;
+    final total = o.invoiceAmountPaise;
+    bool english(String s) => s.runes.every((r) => r < 128);
+    final blockers = <String, String>{
+      if (!_setup.ready) 'setup_needed': 'Set up your bill once.',
+      if (_setup.compositionScheme) 'composition_scheme': 'Upload your own bill.',
+      if (o.status == PartStatus.placed) 'not_ready_for_bill': 'Accept the order first.',
+      if (number != null || o.invoiceUploaded) 'already_billed': 'This order has its bill.',
+      if ((at ?? '').isEmpty && total >= 5000000) 'buyer_address_needed': "Add the customer's address to the bill.",
+      if (!english(buyer) || !english(at ?? '')) 'name_not_printable': "Type the customer's name and address in English letters.",
+    };
+    return OrderBill(
+        issued: number != null,
+        number: number,
+        url: number == null ? null : 'sample:$partId',
+        canIssue: blockers.isEmpty,
+        blockers: blockers,
+        buyerName: buyer,
+        buyerAddress: at,
+        buyerGstin: o.billing?.gstin,
+        lines: [for (final l in o.lines) BillLine(name: '${l.name} ${l.size}', hsn: '401110', qty: l.qty, ratePercent: 18, totalPaise: l.unitPricePaise * l.qty)],
+        gstPaise: total - (total * 100 / 118).round(),
+        totalPaise: total);
+  }
+
+  @override
+  Future<OrderBill> orderBill(String partId) async {
+    await _net();
+    return _bill(partId);
+  }
+
+  Uint8List _pdf(OrderBill b, String title) => samplePdf([
+        title,
+        'SAMPLE - not a real bill',
+        _setup.legalName,
+        'GSTIN: ${_setup.gstin}',
+        'Bill to: ${b.buyerName}',
+        for (final l in b.lines) '${l.qty} x ${l.name}   HSN ${l.hsn}   Rs ${(l.totalPaise / 100).toStringAsFixed(2)}',
+        'GST included: Rs ${(b.gstPaise / 100).toStringAsFixed(2)}',
+        'Total: Rs ${(b.totalPaise / 100).toStringAsFixed(2)}',
+      ]);
+
+  @override
+  Future<Uint8List> draftBill(String partId) async {
+    await _net();
+    return _pdf(_bill(partId), 'DRAFT');
+  }
+
+  @override
+  Future<void> issueBill(String key, String partId, {String? buyerName, String? buyerAddress}) => _once(key, () {
+        final bill = _bill(partId, name: buyerName, address: buyerAddress);
+        _require(bill.canIssue);
+        final used = _billed.length;
+        _billed[partId] = '${_setup.prefix}/26-27/${'${used + 1}'.padLeft(4, '0')}';
+        _put(_order(partId).copy(invoiceUploaded: true));
+      });
+
+  @override
+  Future<Uint8List> billPdf(String url) async {
+    await _net();
+    final b = _bill(url.substring('sample:'.length));
+    return _pdf(b, 'TAX INVOICE ${b.number}');
   }
 
   Future<void> load() async {
@@ -59,6 +164,8 @@ class MockApi implements PartnerApi {
       _next = j['next'] as int;
       _ids = j['ids'] as int;
       _done.addAll((j['done'] as List).cast());
+      _setup = j['setup'] == null ? _noSetup : BillSetup.fromJson((j['setup'] as Map).cast());
+      _billed = ((j['billed'] as Map?) ?? const {}).cast<String, String>();
     } catch (_) {
       reset();
     }
@@ -67,7 +174,7 @@ class MockApi implements PartnerApi {
   Future<void> _save() async {
     if (!persist) return;
     await (await SharedPreferences.getInstance())
-        .setString(_key, jsonEncode({'data': _data.toJson(), 'codes': _codes, 'next': _next, 'ids': _ids, 'done': _done.toList()}));
+        .setString(_key, jsonEncode({'data': _data.toJson(), 'codes': _codes, 'next': _next, 'ids': _ids, 'done': _done.toList(), 'setup': _setup.toJson(), 'billed': _billed}));
   }
 
   Future<void> _net() async {
@@ -122,7 +229,24 @@ class MockApi implements PartnerApi {
     final t = now();
     // The server works out what is stale.
     _data = _data.copy(stock: [for (final s in _data.stock) s.copy(stale: t.difference(s.stockUpdatedAt) > const Duration(days: 3, hours: 12))]);
+    _data = _data.copy(settlements: [for (final s in _data.settlements) _due(s)]);
     return _data;
+  }
+
+  Settlement _due(Settlement s) {
+    if (!s.coming) return s;
+    final order = _data.orders.where((o) => o.id == s.partId).firstOrNull;
+    final held = order != null && !order.invoiceUploaded;
+    return Settlement(
+        id: s.id,
+        partId: s.partId,
+        orderNumber: s.orderNumber,
+        netPaise: s.netPaise,
+        adjustmentPaise: s.adjustmentPaise,
+        status: s.status,
+        createdAt: s.createdAt,
+        expectedOn: held ? null : dateKey(s.createdAt.add(const Duration(days: 3))),
+        holdReason: held ? 'invoice_missing' : null);
   }
 
   PartnerOrder _order(String id) => _data.orders.firstWhere((o) => o.id == id, orElse: () => throw const ApiException(ApiCode.notFound));

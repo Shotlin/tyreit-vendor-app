@@ -59,6 +59,19 @@ abstract class PartnerApi {
   Future<void> addOffer({required String productId, required int netPricePaise, required int onHand, String? retreader, String? inspectionNote});
 
   Future<void> openTicket(String topic, String message, {String? orderId});
+  Future<BillSetup> billSetup();
+
+  /// [input] has the names of the contract: gstin, prefix, address, …
+  Future<BillSetup> saveBillSetup(Map<String, Object?> input);
+  Future<OrderBill> orderBill(String partId);
+
+  /// The bill as a PDF marked DRAFT, to check before it is made.
+  Future<Uint8List> draftBill(String partId);
+
+  /// Gives the bill its number and attaches it to the order. It cannot be changed afterwards.
+  Future<void> issueBill(String key, String partId, {String? buyerName, String? buyerAddress});
+  Future<Uint8List> billPdf(String url);
+
   /// Says where to ring. Answers live, simulated or off.
   Future<String> registerDevice(String token, {String? model});
   Future<void> removeDevice(String token);

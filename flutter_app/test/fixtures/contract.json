@@ -508,6 +508,50 @@
    ]
   }
  ],
+ "billsetup": [
+  {
+   "ready": true,
+   "missing": [
+    "text"
+   ],
+   "legalName": "text",
+   "gstin": "text",
+   "stateCode": "text",
+   "stateName": "text",
+   "tradeName": "text",
+   "address": "text",
+   "prefix": "text",
+   "nextNumber": "text",
+   "terms": "text",
+   "signatureUrl": "text",
+   "signatureFileId": "text",
+   "stampUrl": "text",
+   "stampFileId": "text",
+   "eInvoiceApplies": true,
+   "compositionScheme": true
+  },
+  {
+   "ready": true,
+   "missing": [
+    "text"
+   ],
+   "legalName": "text",
+   "gstin": null,
+   "stateCode": null,
+   "stateName": null,
+   "tradeName": null,
+   "address": "text",
+   "prefix": null,
+   "nextNumber": null,
+   "terms": null,
+   "signatureUrl": null,
+   "signatureFileId": null,
+   "stampUrl": null,
+   "stampFileId": null,
+   "eInvoiceApplies": true,
+   "compositionScheme": true
+  }
+ ],
  "config": [
   {
    "currency": "text",

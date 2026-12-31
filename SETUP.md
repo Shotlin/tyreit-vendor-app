@@ -87,6 +87,28 @@ data safety form (crash logs and device identifiers for messaging).
 3. Upload the `.aab` file from step 2 to a testing track first. New personal accounts may have to run a
    closed test with several testers before going live; check the current rule in Play Console.
 
+## 5. Before the app's bills are used for real sales: show them to your accountant
+
+The app can make each dealer's GST bill. **No chartered accountant (CA) has checked the rates or the
+layout.** Make one bill on a test order, give it to your CA, and ask about these:
+
+1. Every GST rate and HSN code (the list is in the backend's `docs/GST.md`). The rate for tyres went
+   from 28% to 18% in September 2025; tractor tyres and tubes are 5%. Some of the others were only
+   found on websites that are not official.
+2. As a marketplace you may have to collect GST TCS and deduct income-tax TDS from dealers. **Neither
+   is built.**
+3. When a discount code is used, the bill shows the full price and Tyre It pays the difference. Is
+   that right?
+4. No credit note is made after a return or cancellation. The dealer has to make it.
+5. Is a photo of a signature or stamp enough as the signature?
+6. Only the customer's copy of the bill is printed.
+7. Dealers who must use e-invoicing have to make that bill in their own software and upload it.
+8. The GSTIN is checked for its form only, not against the GST portal.
+9. The bill for fitting work has no PDF yet.
+
+If something is wrong, rates and codes can be changed on the server without a new app. A bill already
+made never changes.
+
 ## Still to be done before real dealers
 
 - A real server with real SMS codes, payments and file storage.

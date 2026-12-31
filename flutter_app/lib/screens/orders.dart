@@ -5,6 +5,7 @@ import '../core/store.dart';
 import '../data/models.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
+import 'bill.dart';
 import 'common.dart';
 import 'flows.dart';
 import 'today.dart';
@@ -97,6 +98,7 @@ class OrderPage extends StatelessWidget {
               ],
               if (o.status != PartStatus.rejected && o.status != PartStatus.cancelled) ...[gap, _Steps(o)],
               if (needsBill(o) && o.status != PartStatus.accepted) ...[gap, Btn(t('Add your bill'), icon: Icons.receipt_long, kind: Kind.white, small: true, onTap: () => billSheet(context, o))],
+              if (o.invoiceUploaded) BillShare(o.id, key: ValueKey(o.id)),
               gap,
               Btn(t('Problem with this order'), icon: Icons.support_agent, kind: Kind.quiet, small: true, onTap: () => ticketSheet(context, t('Order {id}', {'id': o.orderNumber}), topic: 'order', orderId: o.orderId.isEmpty ? null : o.orderId)),
             ]);

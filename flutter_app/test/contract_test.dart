@@ -19,6 +19,7 @@ void main() {
     'changes': ChangeRequest.fromJson,
     'availability': Availability.fromJson,
     'jobs': Job.fromJson,
+    'billsetup': BillSetup.fromJson,
     'config': AppConfig.fromJson,
   };
 

@@ -11,7 +11,9 @@ import 'package:partner/data/api.dart';
 import 'package:partner/data/mock_api.dart';
 import 'package:partner/data/models.dart';
 import 'package:partner/data/sample.dart';
+import 'package:partner/screens/bill.dart';
 import 'package:partner/screens/flows.dart';
+import 'package:partner/screens/money.dart';
 import 'package:partner/screens/hours.dart';
 import 'package:partner/screens/stock.dart';
 import 'package:partner/ui/kit.dart';
@@ -102,9 +104,7 @@ void main() {
     fakePick = (_) async => (name: 'photo.jpg', bytes: Uint8List.fromList(const [0]));
   });
 
-  for (final language in ['en', 'hi']) {
-    for (final language in ['en', 'hi']) {
-    /// Answers as an Android phone that still blocks the ring.
+  /// Answers as an Android phone that still blocks the ring.
   List<String> asPhone(WidgetTester tester, {bool allowed = false}) {
     final asked = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(Phone.channel, (call) async {
@@ -119,7 +119,56 @@ void main() {
   }
 
   for (final language in ['en', 'hi']) {
-    testWidgets('an app older than the server allows asks for an update and nothing else', (tester) async {
+    testWidgets('set up the bill once, then the app makes and shares it ($language)', (tester) async {
+      final shared = <String>[];
+      fakeShare = (name, bytes) async => shared.add('$name ${String.fromCharCodes(bytes.take(8))}');
+      final usual = fakePick;
+      fakePick = (_) async => (name: 'sign.jpg', bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF, 1, 2]));
+      addTearDown(() {
+        fakeShare = null;
+        fakePick = usual;
+      });
+      await start(tester, language: language);
+      await later(tester);
+      await go(tester, '/profile');
+      await tap(tester, button(t('Your GST bill')));
+      await tester.enterText(find.widgetWithText(TextField, t('Letters for your bill numbers, like GT')), 'gt');
+      await tap(tester, button(t('Take a photo')));
+      await tap(tester, button(t('Save')));
+      final saved = await store.api.billSetup();
+      expect((saved.ready, saved.prefix), (true, 'GT'));
+
+      // An accepted order: its bill is one tap, not a photo.
+      final o = store.orders.firstWhere((o) => o.status == PartStatus.placed);
+      await store.send('accept', (k) => store.api.accept(k, o.id));
+      await go(tester, '/order/${o.id}');
+      await tap(tester, button(t('Add your bill')));
+      await tap(tester, button(t('See the PDF first')));
+      await tap(tester, button(t('Make the bill')));
+      expect(store.order(o.id)!.invoiceUploaded, isTrue);
+      await tap(tester, find.descendant(of: find.byType(BottomSheet), matching: button(t('Share the bill'))));
+      expect(shared, ['bill-draft.pdf %PDF-1.4', 'bill-GT-26-27-0001.pdf %PDF-1.4']);
+      await finish(tester);
+    });
+
+    testWidgets('money shows when it is due and why it waits ($language)', (tester) async {
+      await start(tester, language: language);
+      await later(tester);
+      await go(tester, '/money');
+      final s = store.data!.settlements.firstWhere((s) => s.coming);
+      expect(s.expectedOn != null || s.holdReason != null, isTrue);
+      expect(find.textContaining(s.holdReason != null ? holdWords(s) : t('Expected {date}', {'date': ''}).trim()), findsWidgets);
+      await finish(tester);
+    });
+  }
+
+  test('a GSTIN is checked by its check digit', () {
+    expect(validGstin(sampleGstin), isTrue);
+    expect(validGstin('${sampleGstin.substring(0, 14)}${sampleGstin.endsWith('A') ? 'B' : 'A'}'), isFalse);
+    expect(validGstin('09ABCDE1234F1'), isFalse);
+  });
+
+  testWidgets('an app older than the server allows asks for an update and nothing else', (tester) async {
     await start(tester);
     await later(tester);
     store.data = Snapshot.fromJson(store.data!.toJson()..['config'] = {'vendorApp': {'minVersion': '9.0.0', 'updateUrl': 'https://example.com/app.apk'}});
@@ -130,7 +179,8 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('a phone that would stay quiet says so and leads to the fix ($language)', (tester) async {
+  for (final language in ['en', 'hi']) {
+    testWidgets('a phone that would stay quiet says so and leads to the fix ($language)', (tester) async {
       final asked = asPhone(tester);
       await start(tester, language: language);
       await store.linkPhone();
@@ -174,7 +224,8 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('a vehicle booked for fitting goes from arrived to done ($language)', (tester) async {
+  for (final language in ['en', 'hi']) {
+    testWidgets('a vehicle booked for fitting goes from arrived to done ($language)', (tester) async {
       await start(tester, language: language);
       await later(tester);
       // The sample booking is at 15:00 today.
@@ -231,7 +282,8 @@ void main() {
     expect(endOfToday(DateTime.utc(2027, 1, 4, 19)).toUtc(), DateTime.utc(2027, 1, 5, 18, 30));
   });
 
-  testWidgets('a change that was not saved is shown until read, and fits ($language)', (tester) async {
+  for (final language in ['en', 'hi']) {
+    testWidgets('a change that was not saved is shown until read, and fits ($language)', (tester) async {
       await start(tester, language: language);
       await later(tester);
       store.refused = [{'tyre': 'CEAT Milaze X3 185/65 R15'}, {'lost': 2}];

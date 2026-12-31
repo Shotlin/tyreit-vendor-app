@@ -264,23 +264,21 @@ class Notice extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
       valueListenable: notice,
+      // Taps go through it: a message must never stand between a hand and a button.
       builder: (context, n, _) => n == null
           ? const SizedBox()
-          : SafeArea(
-              child: Align(
-                  alignment: Alignment.topCenter,
-                  child: Padding(
-                      // Below the top bar, so Back and Help stay in reach while it shows.
-                      padding: const EdgeInsets.fromLTRB(12, 68, 12, 12),
-                      child: Semantics(
-                          liveRegion: true,
-                          child: Material(
-                              color: n.bad ? C.redDeep : C.rubber,
-                              elevation: 6,
-                              borderRadius: BorderRadius.circular(18),
-                              child: InkWell(
+          : IgnorePointer(
+              child: SafeArea(
+                  child: Align(
+                      alignment: Alignment.topCenter,
+                      child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Semantics(
+                              liveRegion: true,
+                              child: Material(
+                                  color: n.bad ? C.redDeep : C.rubber,
+                                  elevation: 6,
                                   borderRadius: BorderRadius.circular(18),
-                                  onTap: clearNotice,
                                   child: Padding(
                                       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                                       child: Row(mainAxisSize: MainAxisSize.min, children: [

@@ -27,8 +27,9 @@ const page = await browser.newPage({ viewport: { width: W, height: H }, deviceSc
 const errors = []
 page.on('pageerror', e => errors.push(e.message))
 page.on('console', m => m.type() === 'error' && errors.push(m.text()))
-const picture = path.join(here, '../assets/img/fitter-thumb.webp')
-page.on('filechooser', c => c.setFiles({ name: 'photo.webp', mimeType: 'image/webp', buffer: fs.readFileSync(picture) }))
+// What the next file dialog answers with: a photo, or the JPEG a signature has to be.
+let picked = ['photo.webp', 'image/webp', '../assets/img/fitter-thumb.webp']
+page.on('filechooser', c => c.setFiles({ name: picked[0], mimeType: picked[1], buffer: fs.readFileSync(path.join(here, picked[2])) }))
 
 const boxes = name => page.evaluate(name => [...document.querySelectorAll('flt-semantics, flt-semantics input, textarea')]
   .map(e => ({ e, label: (e.getAttribute('aria-label') ?? (e.children.length && e.querySelector('flt-semantics') ? '' : e.textContent) ?? '').trim() }))
@@ -76,6 +77,11 @@ try {
   await tap('Close'); await shot('close-shop'); await tap('For 1 hour'); await shot('closed'); await tap('Open now'); await shot('open-again')
   await tap('Close'); await tap('Holiday or weekly off'); await shot('hours'); await tap('Back'); await page.waitForTimeout(600)
   await tap('Vehicle has arrived', { under: true }); await shot('arrived'); await tap('Start work', { under: true }); await tap('Check the fit', { under: true }); await shot('fit-check'); await tap('All checked'); await tap('Work done — enter code', { under: true }); await page.keyboard.type('3690', { delay: 60 }); await shot('job-code'); await tap('Finish the job'); await shot('job-done')
+  // The app's own GST bill: set up once, then one tap on the order.
+  await tap('Help'); await tap('Your GST bill', { under: true }); await page.waitForTimeout(600); await shot('bill-setup')
+  await type('Letters for your bill numbers, like GT', 'GT'); picked = ['sign.jpg', 'image/jpeg', '../test/fixtures/signature.jpg']
+  await tap('Take a photo', { under: true }); await page.waitForTimeout(1500); await shot('bill-signed'); await tap('Save'); await shot('bill-saved'); await tap('Back')
+  await tap('Today'); await page.mouse.move(W / 2, H / 2); await page.mouse.wheel(0, -4000); await page.waitForTimeout(600); await tap('Add your bill', { under: true }); await shot('bill-preview'); await tap('Make the bill', { under: true }); await shot('bill-made'); await tap('Done', { under: true })
   await tap('Orders'); await shot('orders'); await tap('Finished'); await shot('finished')
   await tap('Stock'); await shot('stock'); await tap(`${t('Check stock')} (5)`); await shot('check')
   await tap('Back'); await tap('Update many'); await shot('bulk'); await tap('Back')

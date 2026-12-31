@@ -20,6 +20,24 @@ Tag payoutTag(SettlementStatus s) => switch (s) {
       SettlementStatus.failed => Tag(t('Failed. Call Tyre It.'), bg: C.red, fg: C.white, icon: Icons.priority_high),
     };
 
+/// Why a payment waits, in plain words.
+String holdWords(Settlement s) => switch (s.holdReason) {
+      'invoice_missing' => t('Waiting for your bill'),
+      'return_open' => t('Waiting: the customer asked for a return'),
+      'no_bank_account' => t('Your bank account is not set up. Call Tyre It.'),
+      'bank_failed' => t('The bank could not take it. Call Tyre It.'),
+      'delayed' => t('Late. Tyre It is sending it.'),
+      _ => s.holdText ?? '',
+    };
+
+/// When money still to come should arrive, or why it will not yet.
+Widget? dueLine(Settlement s, DateTime now) {
+  if (!s.coming) return null;
+  if (s.holdReason != null) return Text(holdWords(s), style: ts(17, w: 750, c: C.redDeep));
+  if (s.expectedOn == null) return null;
+  return Text(t('Expected {date}', {'date': day(DateTime.parse(s.expectedOn!), now)}), style: ts(17, w: 700, c: C.leaf));
+}
+
 /// Saves or shares a CSV: the share sheet on a phone, a download on a computer.
 Future<void> shareCsv(BuildContext context, String name, String csv) async {
   try {
@@ -59,6 +77,7 @@ class _MoneyState extends State<Money> {
         if (store.data == null) return const Loading();
         final list = store.data!.settlements;
         final coming = list.where((s) => s.coming).fold(0, (a, s) => a + s.amountPaise);
+        final held = list.where((s) => s.coming && s.holdReason != null).fold(0, (a, s) => a + s.amountPaise);
         final account = store.partner.payoutAccountMasked;
         Widget tab(String text, bool value, IconData icon) => Expanded(child: Btn(text, icon: icon, small: true, kind: bills == value ? Kind.dark : Kind.white, onTap: () => setState(() => bills = value)));
         int rank(PartnerOrder o) => needsBill(o) ? 0 : 1;
@@ -74,6 +93,7 @@ class _MoneyState extends State<Money> {
               Text(
                   !store.partner.payoutReady || account == null ? t('Your bank account is not set up. Call Tyre It.') : t('To your bank account {account}', {'account': account}),
                   style: ts(16, c: C.mute)),
+              if (held > 0) Padding(padding: const EdgeInsets.only(top: 6), child: Text(t('{amount} of this is waiting. See why below.', {'amount': rupees(held)}), style: ts(17, w: 750, c: C.redDeep))),
             ])),
             gap,
             if (list.isEmpty) Box(child: Text(t('No payments yet.'), textAlign: TextAlign.center, style: ts(19, c: C.mute))),
@@ -86,6 +106,7 @@ class _MoneyState extends State<Money> {
                     Text(t('Order {id}', {'id': s.orderNumber}), style: ts(16, c: C.mute, tab: true)),
                     const SizedBox(height: 4),
                     payoutTag(s.status),
+                    if (dueLine(s, store.now()) case final due?) Padding(padding: const EdgeInsets.only(top: 6), child: due),
                   ])),
               gap,
             ],
@@ -118,6 +139,11 @@ class _MoneyState extends State<Money> {
             ]));
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           payoutTag(s.status),
+          if (dueLine(s, store.now()) case final due?) Padding(padding: const EdgeInsets.only(top: 8), child: due),
+          if (s.coming && s.holdReason == 'invoice_missing' && store.order(s.partId) != null && needsBill(store.order(s.partId)!)) ...[
+            gap,
+            Btn(t('Add your bill'), icon: Icons.receipt_long, onTap: () => billSheet(c, store.order(s.partId)!)),
+          ],
           gap,
           Box(child: Column(children: [
             row(t('Order money'), s.netPaise),

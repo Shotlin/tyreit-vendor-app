@@ -13,7 +13,8 @@ Flutter codebase, in English and Hindi.
 | Stock | − and + per tyre, check old counts one by one, many at once from a sheet, add a tyre. |
 | Shop hours | Close for a while, weekly hours and holidays. |
 | Make orders ring | (Android) The phone settings that decide whether an order rings, and a test. |
-| Money | What is coming, what was paid, statement, bills. |
+| Money | What is coming and on which date (or why it waits), what was paid, statement, bills. |
+| GST bill | Set up once; then two taps make an order's bill as a PDF, ready to share. A shop's own bill can still be sent. |
 | Returns | Once Tyre It approves a replacement or return: take the old tyre back and say how it is. |
 | Help | Call or write to Tyre It, shop details, language, ring. |
 
@@ -61,6 +62,12 @@ flutter test test/live_stage1_test.dart --dart-define=LIVE_STAGE1=http://localho
 That one tries stock changes, the changes feed, open and closed, bookings and phone registration,
 and puts the test shop back as it was.
 
+```powershell
+flutter test test/live_stage2_test.dart --dart-define=LIVE_STAGE2=http://localhost:4400
+```
+
+That one sets up the test shop's bill and makes a real one for a waiting order, which cannot be undone.
+
 `python test/fixtures/make.py` rebuilds the samples in `test/fixtures/contract.json` after the
 contract changes.
 
@@ -93,6 +100,7 @@ mode.
 
 ## Not ready for real use yet
 
+- The GST rates and the bill layout have not been checked by an accountant ([SETUP.md](SETUP.md) step 5).
 - The phone rings only while the app is open, until the owner's Firebase file is added
   ([SETUP.md](SETUP.md)). The ring itself has not been tried on a real phone.
 - The APK in `deliver/` is signed for trying out only. For the Play Store make your own key: [SETUP.md](SETUP.md).

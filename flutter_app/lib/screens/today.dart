@@ -152,7 +152,7 @@ class _Guide extends StatelessWidget {
       Text(t('Every order has 4 steps'), style: ts(20, w: 750, c: C.maroon)),
       const SizedBox(height: 6),
       step(1, Icons.notifications_active, t('Phone rings. Accept.')),
-      step(2, Icons.receipt_long, t('Send a photo of your bill.')),
+      step(2, Icons.receipt_long, t('Make the bill, or send a photo of yours.')),
       step(3, Icons.photo_camera, t('Pack. Send a photo of the tyres.')),
       step(4, Icons.pin, t('Give the tyres. Type the code.')),
       const SizedBox(height: 8),

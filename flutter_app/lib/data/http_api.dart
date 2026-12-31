@@ -289,8 +289,10 @@ class HttpApi implements PartnerApi {
   }
 
   @override
-  Future<void> invoice(String key, String partId, {required String fileId, required String invoiceNumber, required int amountPaise}) =>
-      _order(key, partId, 'invoice', {'fileId': fileId, 'invoiceNumber': invoiceNumber, 'amountPaise': amountPaise});
+  Future<void> invoice(String key, String partId, {required String fileId, required String invoiceNumber, required int amountPaise}) async {
+    await _order(key, partId, 'invoice', {'fileId': fileId, 'invoiceNumber': invoiceNumber, 'amountPaise': amountPaise});
+    _stale(); // a payment that was waiting for this bill is waiting no longer
+  }
 
   @override
   Future<void> ready(String key, String partId, {List<String> fileIds = const [], List<String> dotCodes = const []}) =>
@@ -345,6 +347,37 @@ class HttpApi implements PartnerApi {
   Future<void> openTicket(String topic, String message, {String? orderId}) async {
     await _send('POST', '/v1/tickets', json: {'topic': topic, 'message': message, 'orderId': ?orderId});
     _stale();
+  }
+
+  @override
+  Future<BillSetup> billSetup() async => BillSetup.fromJson(await _json('GET', '/v1/partner/bill-setup'));
+
+  @override
+  Future<BillSetup> saveBillSetup(Map<String, Object?> input) async => BillSetup.fromJson(await _json('PUT', '/v1/partner/bill-setup', json: input));
+
+  @override
+  Future<OrderBill> orderBill(String partId) async => OrderBill.fromJson(await _json('GET', '/v1/partner/orders/$partId/bill'));
+
+  @override
+  Future<Uint8List> draftBill(String partId) async => (await _send('GET', '/v1/partner/orders/$partId/bill/draft')).bodyBytes;
+
+  @override
+  Future<void> issueBill(String key, String partId, {String? buyerName, String? buyerAddress}) async {
+    await _send('POST', '/v1/partner/orders/$partId/bill', json: {'buyerName': ?buyerName, 'buyerAddress': ?buyerAddress}, key: key);
+    _stale();
+  }
+
+  /// The link is signed and lasts ten minutes, so it carries no sign-in.
+  @override
+  Future<Uint8List> billPdf(String url) async {
+    final http.Response r;
+    try {
+      r = await client.get(base.resolve(url)).timeout(timeout);
+    } catch (_) {
+      throw const ApiException(ApiCode.offline);
+    }
+    if (r.statusCode >= 300) throw const ApiException(ApiCode.unavailable);
+    return r.bodyBytes;
   }
 
   @override

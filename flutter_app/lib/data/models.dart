@@ -488,8 +488,25 @@ class Settlement {
   final DateTime createdAt;
   final DateTime? settledAt;
   final String? reference;
+
+  /// 'YYYY-MM-DD' the money should reach the bank.
+  final String? expectedOn;
+
+  /// Why it is waiting, and the server's own words for a reason this app does not know.
+  final String? holdReason, holdText;
   const Settlement(
-      {required this.id, required this.partId, required this.orderNumber, required this.netPaise, this.adjustmentPaise = 0, required this.status, required this.createdAt, this.settledAt, this.reference});
+      {required this.id,
+      required this.partId,
+      required this.orderNumber,
+      required this.netPaise,
+      this.adjustmentPaise = 0,
+      required this.status,
+      required this.createdAt,
+      this.settledAt,
+      this.reference,
+      this.expectedOn,
+      this.holdReason,
+      this.holdText});
 
   int get amountPaise => netPaise + adjustmentPaise;
 
@@ -499,6 +516,7 @@ class Settlement {
   Map<String, Object?> toJson() => {
         'id': id, 'partId': partId, 'orderNumber': orderNumber, 'netPaise': netPaise, 'adjustmentPaise': adjustmentPaise, 'amountPaise': amountPaise,
         'status': status.wire, 'createdAt': _iso(createdAt), 'settledAt': _iso(settledAt), 'reference': reference,
+        'expectedOn': expectedOn, 'holdReason': holdReason, 'holdText': holdText,
       };
   static Settlement fromJson(Map<String, Object?> j) => Settlement(
       id: j['id'] as String,
@@ -509,7 +527,10 @@ class Settlement {
       status: wire(SettlementStatus.values, j['status']),
       createdAt: _time(j['createdAt']),
       settledAt: _timeOrNull(j['settledAt']),
-      reference: j['reference'] as String?);
+      reference: j['reference'] as String?,
+      expectedOn: j['expectedOn'] as String?,
+      holdReason: j['holdReason'] as String?,
+      holdText: j['holdText'] as String?);
 }
 
 class TicketMessage {
@@ -841,4 +862,118 @@ class Job {
       work: [for (final w in (j['work'] as List?) ?? const []) '${(w as Map)['name']}'],
       fitmentVerified: j['fitmentVerified'] as bool? ?? false,
       needsCustomerCode: j['needsCustomerCode'] as bool? ?? false);
+}
+
+/// What the shop's generated bills carry (`BillSetup`).
+class BillSetup {
+  final bool ready, eInvoiceApplies, compositionScheme;
+  final String legalName, address;
+  final String? gstin, stateName, tradeName, prefix, nextNumber, terms, signatureFileId, stampFileId;
+  const BillSetup(
+      {this.ready = false,
+      this.legalName = '',
+      this.address = '',
+      this.gstin,
+      this.stateName,
+      this.tradeName,
+      this.prefix,
+      this.nextNumber,
+      this.terms,
+      this.signatureFileId,
+      this.stampFileId,
+      this.eInvoiceApplies = false,
+      this.compositionScheme = false});
+
+  Map<String, Object?> toJson() => {
+        'ready': ready,
+        'legalName': legalName,
+        'address': address,
+        'gstin': gstin,
+        'stateName': stateName,
+        'tradeName': tradeName,
+        'prefix': prefix,
+        'nextNumber': nextNumber,
+        'terms': terms,
+        'signatureFileId': signatureFileId,
+        'stampFileId': stampFileId,
+        'eInvoiceApplies': eInvoiceApplies,
+        'compositionScheme': compositionScheme,
+      };
+
+  static BillSetup fromJson(Map<String, Object?> j) => BillSetup(
+      ready: j['ready'] as bool? ?? false,
+      legalName: j['legalName'] as String? ?? '',
+      address: j['address'] as String? ?? '',
+      gstin: j['gstin'] as String?,
+      stateName: j['stateName'] as String?,
+      tradeName: j['tradeName'] as String?,
+      prefix: j['prefix'] as String?,
+      nextNumber: j['nextNumber'] as String?,
+      terms: j['terms'] as String?,
+      signatureFileId: j['signatureFileId'] as String?,
+      stampFileId: j['stampFileId'] as String?,
+      eInvoiceApplies: j['eInvoiceApplies'] as bool? ?? false,
+      compositionScheme: j['compositionScheme'] as bool? ?? false);
+}
+
+class BillLine {
+  final String name, hsn;
+  final int qty, totalPaise;
+  final num ratePercent;
+  const BillLine({required this.name, required this.hsn, required this.qty, required this.ratePercent, required this.totalPaise});
+  static BillLine fromJson(Map<String, Object?> j) =>
+      BillLine(name: j['name'] as String, hsn: j['hsn'] as String, qty: _int(j['qty']), ratePercent: j['ratePercent'] as num, totalPaise: _int(j['totalPaise']));
+}
+
+/// The bill for this shop's part of an order: what it will say, or what was made.
+class OrderBill {
+  final bool issued, canIssue;
+  final String? number, url;
+
+  /// Why it cannot be made: code and the server's words.
+  final Map<String, String> blockers;
+  final String buyerName;
+  final String? buyerAddress, buyerGstin;
+  final List<BillLine> lines;
+  final int gstPaise, totalPaise;
+  const OrderBill(
+      {this.issued = false,
+      this.canIssue = false,
+      this.number,
+      this.url,
+      this.blockers = const {},
+      this.buyerName = '',
+      this.buyerAddress,
+      this.buyerGstin,
+      this.lines = const [],
+      this.gstPaise = 0,
+      this.totalPaise = 0});
+
+  static OrderBill fromJson(Map<String, Object?> j) {
+    final buyer = j['buyer'] as Map, totals = j['totals'] as Map;
+    return OrderBill(
+        issued: j['issued'] as bool,
+        canIssue: j['canIssue'] as bool,
+        number: j['number'] as String?,
+        url: j['url'] as String?,
+        blockers: {for (final b in j['blockers'] as List) '${(b as Map)['code']}': '${b['text']}'},
+        buyerName: buyer['name'] as String? ?? '',
+        buyerAddress: buyer['address'] as String?,
+        buyerGstin: buyer['gstin'] as String?,
+        lines: jsonList(j['lines'], BillLine.fromJson),
+        gstPaise: _int(totals['cgstPaise']) + _int(totals['sgstPaise']) + _int(totals['igstPaise']),
+        totalPaise: _int(totals['totalPaise']));
+  }
+}
+
+/// The shape and check digit of a GSTIN, as the server tests them.
+bool validGstin(String g) {
+  const code = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  if (!RegExp(r'^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$').hasMatch(g)) return false;
+  var sum = 0;
+  for (var i = 0; i < 14; i++) {
+    final product = code.indexOf(g[i]) * (i.isEven ? 1 : 2);
+    sum += product ~/ 36 + product % 36;
+  }
+  return code[(36 - sum % 36) % 36] == g[14];
 }
