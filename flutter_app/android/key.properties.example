@@ -1,0 +1,5 @@
+# Copy to key.properties (never put that file in git) and fill in. See ../../SETUP.md.
+storeFile=C:/Users/you/tyreit-keys/tyreit-partner-upload.jks
+storePassword=
+keyAlias=upload
+keyPassword=

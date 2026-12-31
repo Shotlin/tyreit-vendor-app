@@ -1,9 +1,16 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// The store signing key is the owner's and stays outside git: android/key.properties,
+// or the file that TYREIT_KEY_PROPERTIES names. How to make it: ../../SETUP.md.
+val keyFile = System.getenv("TYREIT_KEY_PROPERTIES")?.let { File(it) } ?: rootProject.file("key.properties")
+val key = Properties().apply { if (keyFile.isFile) keyFile.inputStream().use { load(it) } }
 
 android {
     namespace = "com.tyreit.partner"
@@ -20,25 +27,42 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.tyreit.partner"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (keyFile.isFile) {
+            create("release") {
+                // A relative storeFile is read from beside the properties file.
+                storeFile = keyFile.absoluteFile.parentFile.resolve(key.getProperty("storeFile"))
+                storePassword = key.getProperty("storePassword")
+                keyAlias = key.getProperty("keyAlias")
+                keyPassword = key.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the key the APK is signed for trying out only, never for a store.
+            signingConfig = signingConfigs.getByName(if (keyFile.isFile) "release" else "debug")
         }
     }
 }
 
 flutter {
     source = "../.."
+}
+
+// A store bundle must carry the real key: without it, stop before any work is done.
+if (!keyFile.isFile) {
+    gradle.taskGraph.whenReady {
+        if (allTasks.any { it.project == project && it.name == "bundleRelease" }) {
+            throw GradleException("No signing key. Follow SETUP.md, or build an APK to try the app.")
+        }
+    }
 }

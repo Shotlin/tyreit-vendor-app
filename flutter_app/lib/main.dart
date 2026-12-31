@@ -9,6 +9,11 @@ import 'data/api.dart';
 import 'data/http_api.dart';
 import 'data/mock_api.dart';
 
+bool safeServer(String url) {
+  final u = Uri.tryParse(url);
+  return u != null && (u.scheme == 'https' || const ['localhost', '127.0.0.1'].contains(u.host));
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.dark, systemNavigationBarColor: Colors.white, systemNavigationBarIconBrightness: Brightness.dark));
@@ -17,6 +22,8 @@ Future<void> main() async {
   // Sample mode unless the app is built with the backend's address:
   // --dart-define=API_URL=http://localhost:4400
   const url = String.fromEnvironment('API_URL');
+  // A released app talks to its server only over an encrypted connection.
+  if (kReleaseMode && url.isNotEmpty && !safeServer(url)) throw StateError('API_URL must start with https://');
   final PartnerApi api;
   if (url.isEmpty) {
     final mock = MockApi();
