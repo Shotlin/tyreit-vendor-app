@@ -86,9 +86,13 @@ mode.
 
 - The phone rings only while the app is open. Ringing when it is closed needs push notifications,
   which needs a push service account.
-- The APK is signed with the debug key. The Play Store needs your own.
+- The APK in `deliver/` is signed for trying out only. For the Play Store make your own key: [SETUP.md](SETUP.md).
+- Stock is still sent as a full count, so two phones can overwrite each other. The fix needs the backend.
 - The logo and icon are the customer app’s new 3D tyre ones; the user has not reviewed them yet.
 - Not run on a real Android phone: camera, file picker, ring volume.
+
+Version 2 is being built in stages (`../coordination/vendor-v2.md`); what the research changed is in
+[RESEARCH.md](RESEARCH.md).
 
 ## Images
 

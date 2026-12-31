@@ -100,6 +100,22 @@ void main() {
     fakePick = (_) async => (name: 'photo.jpg', bytes: Uint8List.fromList(const [0]));
   });
 
+  for (final language in ['en', 'hi']) {
+    testWidgets('a change that was not saved is shown until read, and fits ($language)', (tester) async {
+      await start(tester, language: language);
+      await later(tester);
+      store.refused = [{'tyre': 'CEAT Milaze X3 185/65 R15'}, {'lost': 2}];
+      store.trouble = true;
+      await go(tester, '/money');
+      await go(tester, '/');
+      expect(find.textContaining('185/65 R15'), findsWidgets);
+      expect(find.text(t('Tyre It is not answering. Showing saved information. Tap to try again.')), findsOneWidget);
+      await tap(tester, button(t('OK, I will check')));
+      expect(store.refused, isEmpty);
+      await finish(tester);
+    });
+  }
+
   testWidgets('a new order goes from ring to handover', (tester) async {
     await start(tester);
     expect(find.text('NEW ORDER'), findsOneWidget);
