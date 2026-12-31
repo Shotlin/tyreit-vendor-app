@@ -114,8 +114,8 @@ class _OrderAlertState extends State<OrderAlert> {
                                   if (event == null) ...[
                                     const SizedBox(height: 10),
                                     Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                      Fact(t('You get'), rupees(o!.netPayablePaise), icon: Icons.currency_rupee),
-                                      Fact(t('Keep ready'), readyByText(o, store.now()), icon: Icons.alarm),
+                                      if (!store.helper) Fact(t('You get'), rupees(o!.netPayablePaise), icon: Icons.currency_rupee),
+                                      Fact(t('Keep ready'), readyByText(o!, store.now()), icon: Icons.alarm),
                                       Fact(t('How it goes'), wayText(o), icon: wayIcon(o)),
                                     ])),
                                   ],

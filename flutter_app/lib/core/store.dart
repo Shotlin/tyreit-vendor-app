@@ -344,6 +344,11 @@ class Store extends ChangeNotifier {
     _enqueue({'op': 'adjust', 'offerId': offerId, 'delta': delta, 'damagedDelta': damaged, 'reason': reason, 'key': uuid()});
   }
 
+  bool get helper => api.helper;
+
+  /// Tyres sold at the counter, kept on the phone until the server has them.
+  void sell(Map<String, int> items) => _enqueue({'op': 'sale', 'items': items, 'key': uuid()});
+
   void confirmStock(String offerId) => _enqueue({'op': 'confirm', 'offerId': offerId});
 
   /// New free counts by SKU, from a filled stock sheet.
@@ -366,6 +371,10 @@ class Store extends ChangeNotifier {
     final d = data;
     if (d == null) return;
     StockItem edit(StockItem s) {
+      if (q['op'] == 'sale') {
+        final sold = (q['items'] as Map)[s.offerId] as int?;
+        return sold == null ? s : s.copy(onHand: s.onHand > sold ? s.onHand - sold : 0, stockUpdatedAt: now(), stale: false);
+      }
       final rows = q['op'] == 'bulk' ? q['rows'] as Map : null;
       if (rows != null) return rows.containsKey(s.sku) ? s.copy(onHand: rows[s.sku] as int, stockUpdatedAt: now(), stale: false) : s;
       if (q['offerId'] != s.offerId) return s;
@@ -397,6 +406,12 @@ class Store extends ChangeNotifier {
             _moved(q['offerId'] as String, await api.updateStock(q['offerId'] as String, onHand: q['onHand'] as int?, damaged: q['damaged'] as int?, version: q['version'] as int?));
           case 'confirm':
             await api.confirmStock(q['offerId'] as String);
+          case 'sale':
+            final items = (q['items'] as Map).cast<String, int>();
+            await api.sell(q['key'] as String, items);
+            for (final id in items.keys) {
+              _moved(id, (stock.where((s) => s.offerId == id).firstOrNull?.version ?? -1) + 1);
+            }
           default:
             final result = await api.bulkStock((q['rows'] as Map).cast(), versions: (q['versions'] as Map?)?.cast() ?? const {});
             for (final sku in result.unknownSkus) {
@@ -409,7 +424,11 @@ class Store extends ChangeNotifier {
           stuck = true; // kept, and tried again on the next refresh
           return;
         }
-        if (q['rows'] case final Map rows) {
+        if (q['items'] case final Map sold) {
+          for (final id in sold.keys) {
+            _refuse(_tyreName(stock.where((s) => s.offerId == id).firstOrNull) ?? '$id');
+          }
+        } else if (q['rows'] case final Map rows) {
           for (final sku in rows.keys) {
             _refuse(_tyreName(bySku('$sku')) ?? '$sku');
           }

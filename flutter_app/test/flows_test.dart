@@ -7,6 +7,7 @@ import 'package:partner/core/csv.dart';
 import 'package:partner/core/i18n.dart';
 import 'package:partner/core/phone.dart';
 import 'package:partner/core/store.dart';
+import 'package:partner/core/tyre_reader.dart';
 import 'package:partner/data/api.dart';
 import 'package:partner/data/mock_api.dart';
 import 'package:partner/data/models.dart';
@@ -161,6 +162,103 @@ void main() {
       await finish(tester);
     });
   }
+
+  for (final language in ['en', 'hi']) {
+    testWidgets('a counter sale takes tyres off the shelf and can be undone ($language)', (tester) async {
+      await start(tester, language: language);
+      await later(tester);
+      await tap(tester, button(t('Sold at the counter')));
+      final before = stock('CEAT-18565R15').onHand;
+      await tester.enterText(find.byType(TextField), '185/65');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('185/65 R15'));
+      await tap(tester, button(t('Sold 1 tyre')));
+      expect(stock('CEAT-18565R15').onHand, before - 1);
+      expect(store.queue, isEmpty);
+      await tap(tester, find.widgetWithText(TextButton, t('Undo')));
+      expect(stock('CEAT-18565R15').onHand, before);
+      await finish(tester);
+    });
+
+    testWidgets('part of an order can be accepted ($language)', (tester) async {
+      await start(tester, language: language);
+      await tap(tester, button(t('I cannot take this')));
+      await tap(tester, button(t('I have only some')));
+      await tap(tester, button(t('Accept {n} of {total}', {'n': 3, 'total': 4})));
+      expect((order('TI-2041').status, order('TI-2041').units), (PartStatus.accepted, 3));
+      final rest = store.order('part-ti-2041-rest')!;
+      expect((rest.status, rest.units), (PartStatus.rejected, 1));
+      expect(stock('CEAT-18565R15').free, 0);
+      await finish(tester);
+    });
+
+    testWidgets('a helper works orders and stock and is never shown money ($language)', (tester) async {
+      await start(tester, language: language);
+      await later(tester);
+      await go(tester, '/profile');
+      await tap(tester, button(t('My helpers')));
+      await tester.enterText(find.widgetWithText(TextField, t('Name')), 'Ramesh');
+      await tester.enterText(find.widgetWithText(TextField, t('Mobile number')), '9123456780');
+      await tap(tester, button(t('Add')));
+      expect(find.text('+919123456780'), findsOneWidget);
+      await tap(tester, find.byIcon(Icons.arrow_back));
+      store.signOut();
+      await store.signIn('+919123456780', demoCode);
+      await tester.pumpAndSettle();
+      expect(store.helper, isTrue);
+      expect((store.data!.personName, store.data!.personPhone), ('Ramesh', '+919123456780'));
+      void noMoney(String where) => expect(find.textContaining('₹'), findsNothing, reason: where);
+      noMoney('ringing');
+      await later(tester);
+      for (final path in ['/', '/orders', '/stock', '/profile', '/order/part-ti-2041', '/order/part-ti-2035', '/order/part-ti-2030', '/sell', '/money', '/add']) {
+        await go(tester, path);
+        noMoney(path);
+        final list = find.byType(ListView);
+        for (var i = 0; i < 6 && list.evaluate().isNotEmpty; i++) {
+          await tester.drag(list.first, const Offset(0, -500), warnIfMissed: false);
+          await tester.pumpAndSettle();
+          noMoney(path);
+        }
+      }
+      // Back to the top of the list first.
+      await go(tester, '/');
+      await go(tester, '/stock');
+      await tap(tester, find.textContaining('185/65 R15'));
+      noMoney('stock item');
+      Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+      await go(tester, '/order/part-ti-2038');
+      await tap(tester, button(t('Add your bill')));
+      expect(find.text(t('Ask the owner to add the bill for this order.')), findsOneWidget);
+      noMoney('bill');
+      await finish(tester);
+    });
+  }
+
+  test('a size and a week are read from the words on a tyre', () {
+    expect(parseTyre('CEAT MILAZE X3\n185/65 R15 88T\nDOT 1CY7 ABCD 3225'), (size: '185/65 R15', week: '3225'));
+    expect(parseTyre('100/90-17 55P').size, '100/90-17');
+    expect(parseTyre('2.75-18 4PR').size, '2.75-18');
+    expect(parseTyre('145 R12 LT').size, '145 R12');
+    expect(parseTyre('MAX LOAD 1800 KG'), (size: null, week: null));
+    expect(parseTyre('DOT ABCD 9999').week, isNull);
+  });
+
+  test('a sale made without internet is sent later, once', () async {
+    SharedPreferences.setMockInitialValues({});
+    final a = MockApi(delay: Duration.zero, persist: false);
+    final s = Store(a);
+    await s.signIn(demoPhone, demoCode);
+    final before = s.item(car).onHand;
+    a.offline = true;
+    s.sell({car: 2});
+    await s.refresh();
+    expect((s.item(car).onHand, s.queue.length), (before - 2, 1));
+    a.offline = false;
+    await s.refresh();
+    expect(s.queue, isEmpty);
+    expect((await a.fetch()).stock.firstWhere((i) => i.offerId == car).onHand, before - 2);
+    expect((await a.salesToday()).single.items.single.qty, 2);
+  });
 
   test('a GSTIN is checked by its check digit', () {
     expect(validGstin(sampleGstin), isTrue);
@@ -325,14 +423,16 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('saying no because stock is short also corrects the stock', (tester) async {
+  testWidgets('saying no to a stock question because stock is short corrects the stock', (tester) async {
     await start(tester);
+    await later(tester);
+    final id = await api.demoStockCheck();
+    await tester.pumpAndSettle();
     await tap(tester, button('I cannot take this'));
     await tap(tester, button('I have only some'));
     await tap(tester, button('Send'));
-    expect(order('TI-2041').status, PartStatus.rejected);
-    final s = stock('CEAT-18565R15');
-    expect((s.free, s.reserved, s.onHand), (1, 0, 1));
+    expect(store.order(id)!.status, PartStatus.rejected);
+    expect(stock('CEAT-145R12').free, 1);
     await finish(tester);
   });
 

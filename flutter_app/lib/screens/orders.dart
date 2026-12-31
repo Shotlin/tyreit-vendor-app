@@ -41,7 +41,7 @@ class _OrdersState extends State<Orders> {
                     Row(children: [stageTag(o), const SizedBox(width: 8), Expanded(child: Text('${o.orderNumber} · ${day(o.createdAt, store.now())}', textAlign: TextAlign.end, style: ts(15, c: C.mute, tab: true)))]),
                     const SizedBox(height: 6),
                     for (final l in o.lines) LineRow(l, pic: 48),
-                    if (o.delivered) Text(t('You get {money}', {'money': rupees(o.netPayablePaise)}), style: ts(17, w: 700, c: C.leaf)),
+                    if (o.delivered && !store.helper) Text(t('You get {money}', {'money': rupees(o.netPayablePaise)}), style: ts(17, w: 700, c: C.leaf)),
                   ])),
               gap,
             ]
@@ -83,7 +83,7 @@ class OrderPage extends StatelessWidget {
               Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 for (final l in o.lines) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: LineRow(l, pic: 84)),
                 const Divider(color: C.line, thickness: 2),
-                Fact(t('You get'), rupees(o.netPayablePaise), icon: Icons.currency_rupee),
+                if (!store.helper) Fact(t('You get'), rupees(o.netPayablePaise), icon: Icons.currency_rupee),
                 if (o.open) Fact(t('Keep ready'), readyByText(o, store.now()), icon: Icons.alarm),
                 Fact(t('How it goes'), wayText(o), icon: wayIcon(o)),
               ])),
@@ -100,7 +100,7 @@ class OrderPage extends StatelessWidget {
               if (needsBill(o) && o.status != PartStatus.accepted) ...[gap, Btn(t('Add your bill'), icon: Icons.receipt_long, kind: Kind.white, small: true, onTap: () => billSheet(context, o))],
               if (o.invoiceUploaded) BillShare(o.id, key: ValueKey(o.id)),
               gap,
-              Btn(t('Problem with this order'), icon: Icons.support_agent, kind: Kind.quiet, small: true, onTap: () => ticketSheet(context, t('Order {id}', {'id': o.orderNumber}), topic: 'order', orderId: o.orderId.isEmpty ? null : o.orderId)),
+              if (!store.helper) Btn(t('Problem with this order'), icon: Icons.support_agent, kind: Kind.quiet, small: true, onTap: () => ticketSheet(context, t('Order {id}', {'id': o.orderNumber}), topic: 'order', orderId: o.orderId.isEmpty ? null : o.orderId)),
             ]);
       });
 }

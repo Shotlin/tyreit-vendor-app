@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../core/i18n.dart';
+import '../core/phone.dart';
+import '../core/tyre_reader.dart';
 import '../core/store.dart';
 import '../data/api.dart';
 import '../data/mock_api.dart';
@@ -229,6 +231,17 @@ class _ReadyState extends State<_Ready> {
     }
   }
 
+  Future<void> readWeek() async {
+    try {
+      final marks = await readTyre();
+      if (marks == null || !mounted) return;
+      if (marks.week == null) return toast(context, t('Could not read it. Type the 4 digits.'), bad: true);
+      setState(() => dot.text = marks.week!);
+    } catch (_) {
+      if (mounted) toast(context, t('This phone could not open it.'), bad: true);
+    }
+  }
+
   Future<void> send() async {
     setState(() => busy = true);
     final o = widget.o;
@@ -264,6 +277,10 @@ class _ReadyState extends State<_Ready> {
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
             style: ts(22, w: 700, c: C.maroon, tab: true),
             decoration: InputDecoration(labelText: t('Week number on the tyre (if you see it)'), helperText: t('4 digits after DOT, like 3225'), helperMaxLines: 2)),
+        if (phone.android) ...[
+          const SizedBox(height: 6),
+          Btn(t('Read it with the camera'), icon: Icons.center_focus_strong, kind: Kind.quiet, small: true, onTap: readWeek),
+        ],
         gap,
         Btn(t('Tyres are ready'), icon: Icons.check, kind: Kind.green, busy: busy, onTap: photo == null ? null : send),
       ]);
@@ -297,7 +314,7 @@ class _CodeState extends State<_Code> {
     if (!mounted) return;
     if (e == null) {
       HapticFeedback.heavyImpact();
-      toast(context, toRunner ? t('Done. The runner has the tyres.') : t('Done! {money} will come in your payments.', {'money': rupees(o.netPayablePaise)}));
+      toast(context, toRunner ? t('Done. The runner has the tyres.') : store.helper ? t('Done!') : t('Done! {money} will come in your payments.', {'money': rupees(o.netPayablePaise)}));
       Navigator.pop(context);
     } else {
       setState(() {
@@ -358,6 +375,20 @@ class _RejectState extends State<RejectReasons> {
   bool some = false, busy = false;
   int have = 1;
 
+  /// How many of each line the shop has, when it can take part of an order.
+  late final Map<String, int> counts = {for (final l in widget.o.lines) l.key: widget.o.lines.length == 1 ? l.qty - 1 : l.qty};
+
+  /// A paid order can be accepted in part; a stock question can only be answered.
+  bool get canSplit => widget.o.status == PartStatus.placed && widget.o.units > 1;
+
+  Future<void> takePart() async {
+    if (busy) return;
+    setState(() => busy = true);
+    final o = widget.o;
+    final ok = await act('part:${o.id}:${counts.values.join(',')}', (k) => store.api.acceptPartial(k, o.id, counts), done: t('Accepted. Tyre It will look after the rest.'));
+    if (mounted && !ok) setState(() => busy = false);
+  }
+
   /// [reason] goes to Tyre It's operations team, so it is in English.
   /// [left] is the true free count when the no is about stock.
   Future<void> send(String reason, {int? left}) async {
@@ -381,6 +412,19 @@ class _RejectState extends State<RejectReasons> {
   @override
   Widget build(BuildContext context) {
     final max = widget.o.lines.length == 1 ? widget.o.lines.first.qty - 1 : 0;
+    if (some && canSplit) {
+      final o = widget.o, n = counts.values.fold(0, (a, b) => a + b);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(t('How many do you have?'), textAlign: TextAlign.center, style: ts(21, w: 700, c: C.maroon)),
+        for (final l in o.lines) ...[
+          gap,
+          if (o.lines.length > 1) Text('${l.name} ${l.size}', textAlign: TextAlign.center, style: ts(17, w: 700, c: C.maroon)),
+          Center(child: Stepper2(value: counts[l.key]!, min: 0, max: l.qty, big: o.lines.length == 1, name: l.size, onChanged: (v) => setState(() => counts[l.key] = v))),
+        ],
+        gap,
+        Btn(t('Accept {n} of {total}', {'n': n, 'total': o.units}), kind: Kind.green, icon: Icons.check, busy: busy, onTap: n > 0 && n < o.units ? takePart : null),
+      ]);
+    }
     if (some) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(t('How many do you have?'), textAlign: TextAlign.center, style: ts(21, w: 700, c: C.maroon)),
@@ -393,7 +437,7 @@ class _RejectState extends State<RejectReasons> {
     Widget choice(String text, IconData icon, VoidCallback on) => Padding(padding: const EdgeInsets.only(bottom: 10), child: Btn(text, icon: icon, kind: Kind.white, onTap: busy ? null : on));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       choice(t('I do not have this tyre'), Icons.inventory_2_outlined, () => send('Out of stock', left: 0)),
-      if (max >= 1) choice(t('I have only some'), Icons.exposure_minus_1, () => setState(() => some = true)),
+      if (max >= 1 || canSplit) choice(t('I have only some'), Icons.exposure_minus_1, () => setState(() => some = true)),
       choice(t('My shop is closed'), Icons.lock_clock, () => send('Shop is closed')),
       choice(t('Cannot do it in time'), Icons.schedule, () => send('Cannot do it in time')),
       choice(t('Another reason'), Icons.more_horiz, () => send('Another reason')),

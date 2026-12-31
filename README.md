@@ -11,6 +11,9 @@ Flutter codebase, in English and Hindi.
 | Today | Open or closed, the next thing to do for each order, and the vehicles booked for fitting. |
 | Orders | Accept → add bill → pack and photograph → give tyres with the 4-digit code. |
 | Stock | − and + per tyre, check old counts one by one, many at once from a sheet, add a tyre. |
+| Sold at the counter | Tap the tyre, press Sold; undo from the list. (Android) scan its barcode or read the size with the camera. |
+| Part of an order | "I have only some": accept the tyres in the shop, the rest goes back to Tyre It. |
+| My helpers | The owner lets a worker sign in. A helper takes orders and counts stock and sees no money. |
 | Shop hours | Close for a while, weekly hours and holidays. |
 | Make orders ring | (Android) The phone settings that decide whether an order rings, and a test. |
 | Money | What is coming and on which date (or why it waits), what was paid, statement, bills. |
@@ -68,6 +71,14 @@ flutter test test/live_stage2_test.dart --dart-define=LIVE_STAGE2=http://localho
 
 That one sets up the test shop's bill and makes a real one for a waiting order, which cannot be undone.
 
+```powershell
+flutter test test/live_stage3_test.dart --dart-define=LIVE_STAGE3=http://localhost:4400
+```
+
+That one does a counter sale and takes it back, saves a barcode, adds and removes a helper, and accepts
+part of a waiting order. The server gives a number three sign-in codes in ten minutes; to use another
+demo dealer add `--dart-define=LIVE_DEALER=+919000000103`.
+
 `python test/fixtures/make.py` rebuilds the samples in `test/fixtures/contract.json` after the
 contract changes.
 
@@ -105,7 +116,8 @@ mode.
   ([SETUP.md](SETUP.md)). The ring itself has not been tried on a real phone.
 - The APK in `deliver/` is signed for trying out only. For the Play Store make your own key: [SETUP.md](SETUP.md).
 - The logo and icon are the customer app’s new 3D tyre ones; the user has not reviewed them yet.
-- Not run on a real Android phone: camera, file picker, ring volume, the locked-screen alert.
+- Not run on a real Android phone: camera, file picker, ring volume, the locked-screen alert, the barcode
+  scanner, and reading a size or week number from a tyre (black lettering on black rubber may often fail).
 
 Version 2 is being built in stages (`../coordination/vendor-v2.md`); what the research changed is in
 [RESEARCH.md](RESEARCH.md).

@@ -61,6 +61,9 @@ flutter {
 dependencies {
     implementation("com.google.firebase:firebase-messaging:26.0.3")
     implementation("com.google.firebase:firebase-crashlytics:21.1.1")
+    // Barcode scanner and text reading. Their models come through Play services, so the APK stays small.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
 }
 
 // The owner's Firebase file stays outside git. Without it the app builds and runs,

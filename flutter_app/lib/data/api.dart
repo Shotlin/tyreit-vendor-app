@@ -59,6 +59,24 @@ abstract class PartnerApi {
   Future<void> addOffer({required String productId, required int netPricePaise, required int onHand, String? retreader, String? inspectionNote});
 
   Future<void> openTicket(String topic, String message, {String? orderId});
+  /// A helper takes orders and counts stock, and is never shown money.
+  bool get helper;
+  Future<List<Helper>> helpers();
+  Future<void> addHelper(String key, String name, String phone);
+  Future<void> removeHelper(String id);
+
+  /// Takes tyres sold at the counter off the shelf: offer id to how many.
+  Future<void> sell(String key, Map<String, int> items);
+  Future<List<CounterSale>> salesToday();
+  Future<void> undoSale(String key, String id);
+
+  /// The offer this shop has put on a barcode, or null when it is new.
+  Future<String?> barcode(String code);
+  Future<void> linkBarcode(String code, String offerId);
+
+  /// Accepts the tyres the shop has; [have] names every line of the order.
+  Future<void> acceptPartial(String key, String partId, Map<String, int> have);
+
   Future<BillSetup> billSetup();
 
   /// [input] has the names of the contract: gstin, prefix, address, …
@@ -188,10 +206,10 @@ class Snapshot {
       this.jobs = const [],
       this.config = const AppConfig()});
 
-  Snapshot copy({List<StockItem>? stock, List<PartnerOrder>? orders, List<PartnerEvent>? events, List<Settlement>? settlements, List<Ticket>? tickets, List<ChangeRequest>? changes, Availability? availability, List<Job>? jobs}) => Snapshot(
+  Snapshot copy({List<StockItem>? stock, List<PartnerOrder>? orders, List<PartnerEvent>? events, List<Settlement>? settlements, List<Ticket>? tickets, List<ChangeRequest>? changes, Availability? availability, List<Job>? jobs, String? personName, String? personPhone}) => Snapshot(
       partner: partner,
-      personName: personName,
-      personPhone: personPhone,
+      personName: personName ?? this.personName,
+      personPhone: personPhone ?? this.personPhone,
       stock: stock ?? this.stock,
       orders: orders ?? this.orders,
       events: events ?? this.events,

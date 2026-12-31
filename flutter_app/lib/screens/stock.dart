@@ -55,6 +55,8 @@ class _StockState extends State<StockPage> {
                 onSelected: (_) => setState(() => filter = value)));
         return Screen(children: [
           Head(t('My stock'), sub: t('Tap − or + when you sell or receive tyres.')),
+          Btn(t('Sold at the counter'), icon: Icons.point_of_sale, small: true, onTap: () => context.push('/sell')),
+          gap,
           TextField(onChanged: (v) => setState(() => query = v), style: ts(19, c: C.maroon), decoration: InputDecoration(hintText: t('Search size or name'), prefixIcon: const Icon(Icons.search, color: C.mute))),
           const SizedBox(height: 8),
           SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
@@ -71,7 +73,7 @@ class _StockState extends State<StockPage> {
           gap,
           if (list.isEmpty) Box(child: Text(t('Nothing found.'), textAlign: TextAlign.center, style: ts(19, c: C.mute))),
           for (final s in list) ...[_Row(s), gap],
-          Btn(t('Add a tyre to my list'), icon: Icons.add, kind: Kind.white, small: true, onTap: () => context.push('/add')),
+          if (!store.helper) Btn(t('Add a tyre to my list'), icon: Icons.add, kind: Kind.white, small: true, onTap: () => context.push('/add')),
         ]);
       });
 }
@@ -149,7 +151,7 @@ class _Item extends StatelessWidget {
         if (s.damaged > 0) Text(t('{n} damaged, kept aside', {'n': s.damaged}), style: ts(16, w: 650, c: C.redDeep)),
       ])),
       gap,
-      Box(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (!store.helper) Box(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Fact(t('You get for each'), rupees(s.netPricePaise), icon: Icons.currency_rupee),
         Fact(t('M.R.P. (printed price)'), rupees(s.mrpPaise), icon: Icons.sell),
         SwitchListTile(

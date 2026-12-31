@@ -28,6 +28,11 @@ class HttpApi implements PartnerApi {
 
   bool get signedIn => _refresh != null;
 
+  bool _helper = false;
+
+  @override
+  bool get helper => _helper;
+
   Future<void> load() async {
     // Early builds kept the session in ordinary storage.
     await (await SharedPreferences.getInstance()).remove(_k);
@@ -39,6 +44,7 @@ class HttpApi implements PartnerApi {
       _refresh = j['refresh'] as String?;
       _phone = j['phone'] as String?;
       _name = j['name'] as String?;
+      _helper = j['helper'] == true;
     } catch (_) {/* sign in again */}
   }
 
@@ -48,8 +54,9 @@ class HttpApi implements PartnerApi {
     _refresh = tokens['refreshToken'] as String;
     _phone = user['phone'] as String?;
     _name = user['name'] as String?;
+    _helper = user['role'] == 'helper';
     try {
-      await _vault.write(key: _k, value: jsonEncode({'access': _access, 'refresh': _refresh, 'phone': _phone, 'name': _name}));
+      await _vault.write(key: _k, value: jsonEncode({'access': _access, 'refresh': _refresh, 'phone': _phone, 'name': _name, 'helper': _helper}));
     } catch (_) {/* signed in until the app closes */}
   }
 
@@ -144,7 +151,7 @@ class HttpApi implements PartnerApi {
   @override
   Future<void> verifyCode(String requestId, String code, {required String lang}) async {
     final j = await _json('POST', '/v1/auth/otp/verify', json: {'requestId': requestId, 'code': code, 'lang': lang, 'device': 'Tyre It Partner'}, auth: false);
-    if ((j['user'] as Map?)?['role'] != 'dealer') throw const ApiException(ApiCode.notInvited);
+    if (!const ['dealer', 'helper'].contains((j['user'] as Map?)?['role'])) throw const ApiException(ApiCode.notInvited);
     _stale();
     await _keep(j);
   }
@@ -199,7 +206,7 @@ class HttpApi implements PartnerApi {
         : _turned(last.availability)
             ? Availability.fromJson(await _json('GET', '/v1/partner/availability'))
             : last.availability;
-    final money = news['moneyChanged'] == true, asked = news['changeRequestsChanged'] == true;
+    final money = !_helper && news['moneyChanged'] == true, asked = news['changeRequestsChanged'] == true;
     final settlements = money ? await _pages('/v1/partner/settlements', Settlement.fromJson) : null;
     final changes = asked ? jsonList((await _json('GET', '/v1/partner/change-requests'))['items'], ChangeRequest.fromJson) : null;
     // Only now, so that a failure above asks for the same news again.
@@ -246,8 +253,8 @@ class HttpApi implements PartnerApi {
       _pages('/v1/partner/orders', PartnerOrder.fromJson),
       _pages('/v1/partner/stock', StockItem.fromJson, max: 20),
       _json('GET', '/v1/partner/events', query: {'limit': '100'}),
-      _pages('/v1/partner/settlements', Settlement.fromJson),
-      _json('GET', '/v1/tickets'),
+      _helper ? Future.value(<Settlement>[]) : _pages('/v1/partner/settlements', Settlement.fromJson),
+      _helper ? Future.value(<String, Object?>{'items': const []}) : _json('GET', '/v1/tickets'),
       _json('GET', '/v1/partner/change-requests'),
       _json('GET', '/v1/partner/availability'),
       _json('GET', '/v1/partner/jobs'),
@@ -347,6 +354,45 @@ class HttpApi implements PartnerApi {
   Future<void> openTicket(String topic, String message, {String? orderId}) async {
     await _send('POST', '/v1/tickets', json: {'topic': topic, 'message': message, 'orderId': ?orderId});
     _stale();
+  }
+
+  @override
+  Future<List<Helper>> helpers() async => jsonList((await _json('GET', '/v1/partner/helpers'))['items'], Helper.fromJson);
+
+  @override
+  Future<void> addHelper(String key, String name, String phone) => _send('POST', '/v1/partner/helpers', json: {'name': name, 'phone': phone}, key: key);
+
+  @override
+  Future<void> removeHelper(String id) => _send('POST', '/v1/partner/helpers/$id/remove', json: const <String, Object?>{});
+
+  @override
+  Future<void> sell(String key, Map<String, int> items) =>
+      _send('POST', '/v1/partner/counter-sales', json: {'items': [for (final e in items.entries) {'offerId': e.key, 'qty': e.value}]}, key: key);
+
+  @override
+  Future<List<CounterSale>> salesToday() async => jsonList((await _json('GET', '/v1/partner/counter-sales'))['items'], CounterSale.fromJson);
+
+  @override
+  Future<void> undoSale(String key, String id) => _send('POST', '/v1/partner/counter-sales/$id/undo', json: const <String, Object?>{}, key: key);
+
+  @override
+  Future<String?> barcode(String code) async {
+    try {
+      return (await _json('GET', '/v1/partner/barcodes/${Uri.encodeComponent(code)}'))['offerId'] as String?;
+    } on ApiException catch (e) {
+      if (e.code == ApiCode.notFound) return null;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> linkBarcode(String code, String offerId) => _send('PUT', '/v1/partner/barcodes/${Uri.encodeComponent(code)}', json: {'offerId': offerId});
+
+  @override
+  Future<void> acceptPartial(String key, String partId, Map<String, int> have) async {
+    await _send('POST', '/v1/partner/orders/$partId/accept-partial',
+        json: {'lines': [for (final e in have.entries) {'lineId': e.key, 'have': e.value}], 'reason': 'Only some in stock'}, key: key);
+    _stale(); // the order is now two parts
   }
 
   @override

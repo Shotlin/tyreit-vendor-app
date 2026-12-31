@@ -141,12 +141,17 @@ class OrderLine {
   final String sku, name, size;
   final ProductType type;
   final int qty, unitNetPaise, unitPricePaise;
-  const OrderLine({required this.sku, required this.name, required this.size, this.type = ProductType.tyre, required this.qty, required this.unitNetPaise, required this.unitPricePaise});
 
-  OrderLine withQty(int n) => OrderLine(sku: sku, name: name, size: size, type: type, qty: n, unitNetPaise: unitNetPaise, unitPricePaise: unitPricePaise);
+  /// The server's id of the line; empty in sample data.
+  final String id;
+  String get key => id.isEmpty ? sku : id;
+  const OrderLine({this.id = '', required this.sku, required this.name, required this.size, this.type = ProductType.tyre, required this.qty, required this.unitNetPaise, required this.unitPricePaise});
 
-  Map<String, Object?> toJson() => {'sku': sku, 'name': name, 'size': size, 'type': type.wire, 'qty': qty, 'unitNetPaise': unitNetPaise, 'unitPricePaise': unitPricePaise};
+  OrderLine withQty(int n) => OrderLine(id: id, sku: sku, name: name, size: size, type: type, qty: n, unitNetPaise: unitNetPaise, unitPricePaise: unitPricePaise);
+
+  Map<String, Object?> toJson() => {'id': id, 'sku': sku, 'name': name, 'size': size, 'type': type.wire, 'qty': qty, 'unitNetPaise': unitNetPaise, 'unitPricePaise': unitPricePaise};
   static OrderLine fromJson(Map<String, Object?> j) => OrderLine(
+      id: j['id'] as String? ?? '',
       sku: j['sku'] as String,
       name: j['name'] as String,
       size: j['size'] as String,
@@ -976,4 +981,47 @@ bool validGstin(String g) {
     sum += product ~/ 36 + product % 36;
   }
   return code[(36 - sum % 36) % 36] == g[14];
+}
+
+/// Someone who can sign in for this shop.
+class Helper {
+  final String id, phone;
+  final String? name;
+  final bool owner, you;
+  const Helper({required this.id, required this.phone, this.name, this.owner = false, this.you = false});
+  static Helper fromJson(Map<String, Object?> j) =>
+      Helper(id: j['id'] as String, phone: j['phone'] as String, name: j['name'] as String?, owner: j['role'] == 'dealer', you: j['you'] as bool? ?? false);
+  Map<String, Object?> toJson() => {'id': id, 'phone': phone, 'name': name, 'role': owner ? 'dealer' : 'helper', 'you': you};
+}
+
+/// Tyres sold across the shop's own counter.
+class CounterSale {
+  final String id;
+  final DateTime at;
+  final String? by;
+  final List<({String offerId, String name, String size, int qty})> items;
+  final bool undone, canUndo;
+
+  /// The shelf now holds less than orders are waiting for.
+  final bool shortForOrders;
+  const CounterSale({required this.id, required this.at, this.by, required this.items, this.undone = false, this.canUndo = true, this.shortForOrders = false});
+
+  static CounterSale fromJson(Map<String, Object?> j) => CounterSale(
+      id: j['id'] as String,
+      at: DateTime.parse(j['at'] as String).toLocal(),
+      by: j['by'] as String?,
+      items: jsonList(j['items'], (i) => (offerId: i['offerId'] as String, name: i['name'] as String, size: i['size'] as String, qty: _int(i['qty']))),
+      undone: j['undone'] as bool? ?? false,
+      canUndo: j['canUndo'] as bool? ?? false,
+      shortForOrders: j['shortForOrders'] as bool? ?? false);
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'at': at.toIso8601String(),
+        'by': by,
+        'items': [for (final i in items) {'offerId': i.offerId, 'name': i.name, 'size': i.size, 'qty': i.qty}],
+        'undone': undone,
+        'canUndo': canUndo,
+        'shortForOrders': shortForOrders,
+      };
 }

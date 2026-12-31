@@ -17,10 +17,15 @@ import android.view.WindowManager
 import com.google.firebase.FirebaseApp
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.firebase.messaging.FirebaseMessaging
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 /** The app, and what only Android can do for it: ring, and check the settings that allow ringing. */
 class MainActivity : FlutterActivity() {
@@ -133,8 +138,28 @@ class MainActivity : FlutterActivity() {
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 result.success(null)
             }
+            // Android's own scanner screen: no camera permission of ours, read on the phone.
+            "scan" -> GmsBarcodeScanning.getClient(this).startScan()
+                .addOnSuccessListener { result.success(it.rawValue) }
+                .addOnCanceledListener { result.success(null) }
+                .addOnFailureListener { result.success(null) }
+            "read" -> read(call.arguments as String, result)
             else -> result.notImplemented()
         }
+    }
+
+    /** The words in a photo, read on the phone itself. */
+    private fun read(path: String, result: MethodChannel.Result) {
+        val image = try {
+            InputImage.fromFilePath(this, Uri.fromFile(File(path)))
+        } catch (e: Exception) {
+            return result.success(null)
+        }
+        val reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        reader.process(image)
+            .addOnSuccessListener { result.success(it.text) }
+            .addOnFailureListener { result.success(null) }
+            .addOnCompleteListener { reader.close() }
     }
 
     private fun status(): Map<String, Any> {

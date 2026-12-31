@@ -52,7 +52,7 @@ class ShopStatus extends StatelessWidget {
             Text(_shopWords(a, store.now()), style: ts(15, c: C.maroon)),
           ])),
           const SizedBox(width: 8),
-          FilledButton(
+          if (!store.helper) FilledButton(
               style: FilledButton.styleFrom(backgroundColor: C.white, foregroundColor: C.maroon, minimumSize: const Size(64, 48), padding: const EdgeInsets.symmetric(horizontal: 14)),
               onPressed: () => switch (a.reason) {
                     ShopState.open => closeSheet(context),

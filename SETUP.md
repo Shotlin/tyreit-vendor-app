@@ -112,5 +112,7 @@ made never changes.
 ## Still to be done before real dealers
 
 - A real server with real SMS codes, payments and file storage.
-- A test on a real Android phone: camera, choosing a PDF, how loud the ring is, and whether an order
-  fills a locked screen. None of this has been tried.
+- A test on a real Android phone: camera, choosing a PDF, how loud the ring is, whether an order
+  fills a locked screen, scanning a tyre's barcode, and reading the size and week number from a tyre.
+  None of this has been tried. The scanner and the text reader come from Google Play services, which
+  downloads them once, so the phone needs internet the first time.

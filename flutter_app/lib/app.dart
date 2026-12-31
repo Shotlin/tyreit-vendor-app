@@ -6,6 +6,7 @@ import 'core/i18n.dart';
 import 'core/phone.dart';
 import 'core/store.dart';
 import 'core/version.dart';
+import 'screens/sell.dart';
 import 'screens/common.dart';
 import 'screens/add.dart';
 import 'screens/alert.dart';
@@ -34,12 +35,13 @@ GoRouter makeRouter() => GoRouter(
             GoRoute(path: '/', pageBuilder: (_, _) => const NoTransitionPage(child: Today())),
             GoRoute(path: '/orders', pageBuilder: (_, _) => const NoTransitionPage(child: Orders())),
             GoRoute(path: '/stock', pageBuilder: (_, _) => const NoTransitionPage(child: StockPage())),
-            GoRoute(path: '/money', pageBuilder: (_, _) => const NoTransitionPage(child: Money())),
+            GoRoute(path: '/money', redirect: (_, _) => store.helper ? '/' : null, pageBuilder: (_, _) => const NoTransitionPage(child: Money())),
             GoRoute(path: '/profile', builder: (_, _) => const Profile()),
             GoRoute(path: '/order/:id', builder: (_, s) => OrderPage(s.pathParameters['id']!)),
             GoRoute(path: '/check', builder: (_, _) => const CheckStock()),
             GoRoute(path: '/bulk', builder: (_, _) => const BulkStock()),
-            GoRoute(path: '/add', builder: (_, _) => const AddTyre()),
+            GoRoute(path: '/add', redirect: (_, _) => store.helper ? '/stock' : null, builder: (_, _) => const AddTyre()),
+            GoRoute(path: '/sell', builder: (_, _) => const SellPage()),
           ]),
         ]);
 
@@ -57,7 +59,9 @@ class Shell extends StatelessWidget {
       builder: (context, _) {
         final tab = _tabs.indexOf(at);
         // Inner pages keep their own tab lit; Help belongs to none.
-        final lit = tab >= 0 ? tab : at.startsWith('/order') ? 1 : at == '/check' || at == '/bulk' || at == '/add' ? 2 : -1;
+        final lit = tab >= 0 ? tab : at.startsWith('/order') ? 1 : at == '/check' || at == '/bulk' || at == '/add' || at == '/sell' ? 2 : -1;
+        // A helper has no Money tab.
+        final tabs = store.helper ? 3 : 4;
         final wide = MediaQuery.sizeOf(context).width >= 900;
         final fresh = store.waiting.length + store.unseen.length;
         final names = [t('Today'), t('Orders'), t('Stock'), t('Money')];
@@ -118,9 +122,9 @@ class Shell extends StatelessWidget {
                         indicatorColor: C.maroon,
                         minWidth: 108,
                         labelType: NavigationRailLabelType.all,
-                        selectedIndex: lit < 0 ? null : lit,
+                        selectedIndex: lit < 0 || lit >= tabs ? null : lit,
                         onDestinationSelected: (i) => context.go(_tabs[i]),
-                        destinations: [for (var i = 0; i < 4; i++) NavigationRailDestination(icon: icon(i, false), selectedIcon: icon(i, true), label: Text(names[i], style: ts(16, w: 700, c: C.maroon)))]),
+                        destinations: [for (var i = 0; i < tabs; i++) NavigationRailDestination(icon: icon(i, false), selectedIcon: icon(i, true), label: Text(names[i], style: ts(16, w: 700, c: C.maroon)))]),
                     Expanded(child: body),
                   ])
                 : body,
@@ -132,9 +136,9 @@ class Shell extends StatelessWidget {
                         height: 76,
                         backgroundColor: C.white,
                         indicatorColor: lit < 0 ? Colors.transparent : C.maroon,
-                        selectedIndex: lit < 0 ? 0 : lit,
+                        selectedIndex: lit < 0 || lit >= tabs ? 0 : lit,
                         onDestinationSelected: (i) => context.go(_tabs[i]),
-                        destinations: [for (var i = 0; i < 4; i++) NavigationDestination(icon: icon(i, false), selectedIcon: icon(i, lit >= 0), label: names[i])]))));
+                        destinations: [for (var i = 0; i < tabs; i++) NavigationDestination(icon: icon(i, false), selectedIcon: icon(i, lit >= 0), label: names[i])]))));
       });
 }
 

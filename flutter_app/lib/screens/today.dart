@@ -64,7 +64,9 @@ class Today extends StatelessWidget {
             ])),
             gap,
           ],
-          Box(label: t('Money coming to you'), onTap: () => context.go('/money'), child: Row(children: [
+          Btn(t('Sold at the counter'), icon: Icons.point_of_sale, kind: Kind.white, small: true, onTap: () => context.push('/sell')),
+          gap,
+          if (!store.helper) Box(label: t('Money coming to you'), onTap: () => context.go('/money'), child: Row(children: [
             const Icon(Icons.account_balance_wallet, color: C.leaf, size: 34),
             const SizedBox(width: 14),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t('Money coming to you'), style: ts(16, c: C.mute)), Text(rupees(coming), style: ts(28, w: 800, c: C.maroon, tab: true))])),

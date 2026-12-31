@@ -9,6 +9,7 @@ import '../ui/kit.dart';
 import '../ui/theme.dart';
 import 'common.dart';
 import 'flows.dart';
+import 'helpers.dart';
 import 'hours.dart';
 import 'bill.dart';
 import 'ring.dart';
@@ -32,8 +33,11 @@ class Profile extends StatelessWidget {
             Text(t('Need help?'), style: ts(21, w: 750, c: C.maroon)),
             const SizedBox(height: 8),
             Btn(t('Call Tyre It'), icon: Icons.call, small: true, onTap: () => callSupport(context)),
-            const SizedBox(height: 8),
-            Btn(t('Write to Tyre It'), icon: Icons.edit, kind: Kind.white, small: true, onTap: () => ticketSheet(context, t('General help'))),
+            // Tyre It takes written requests from the owner only.
+            if (!store.helper) ...[
+              const SizedBox(height: 8),
+              Btn(t('Write to Tyre It'), icon: Icons.edit, kind: Kind.white, small: true, onTap: () => ticketSheet(context, t('General help'))),
+            ],
             for (final k in data.tickets.take(3)) ...[
               Fact('${k.number} · ${k.status == 'resolved' || k.status == 'closed' ? t('Solved') : t('Open')}', k.messages.firstOrNull?.body ?? ''),
               if (k.messages.length > 1 && k.messages.last.from == 'support') Fact(t('Tyre It says'), k.messages.last.body, icon: Icons.support_agent),
@@ -54,13 +58,14 @@ class Profile extends StatelessWidget {
           gap,
           Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t('My shop'), style: ts(21, w: 750, c: C.maroon)),
+            if (store.helper) Text(t('You are signed in as a helper.'), style: ts(16, c: C.mute)),
             if (data.personName.isNotEmpty) Fact(t('Name'), data.personName, icon: Icons.person),
             Fact(t('Sign-in number'), data.personPhone, icon: Icons.phone_android),
             Fact(t('Number customers see'), p.phone, icon: Icons.call),
             Fact(t('Pickup address'), p.address, icon: Icons.place),
             Fact(t('Open hours'), p.openHours, icon: Icons.schedule),
             if (p.gstin != null) Fact(t('GSTIN'), p.gstin!, icon: Icons.badge),
-            Fact(t('Money goes to'), p.payoutAccountMasked == null ? t('Not added yet') : t('Bank account {account}', {'account': p.payoutAccountMasked!}), icon: Icons.account_balance),
+            if (!store.helper) Fact(t('Money goes to'), p.payoutAccountMasked == null ? t('Not added yet') : t('Bank account {account}', {'account': p.payoutAccountMasked!}), icon: Icons.account_balance),
             Fact(t('Answer new orders within'), t('{n} minutes', {'n': p.slaMinutes}), icon: Icons.timer),
             Fact(
                 t('Account'),
@@ -75,11 +80,15 @@ class Profile extends StatelessWidget {
               Btn(t('Make orders ring'), kind: Kind.white, small: true, icon: Icons.ring_volume, onTap: () => ringPage(context)),
               const SizedBox(height: 8),
             ],
-            Btn(t('Your GST bill'), kind: Kind.white, small: true, icon: Icons.receipt_long, onTap: () => billSetupPage(context)),
+            if (!store.helper) ...[
+              Btn(t('My helpers'), kind: Kind.white, small: true, icon: Icons.group, onTap: () => helpersPage(context)),
+              const SizedBox(height: 8),
+              Btn(t('Your GST bill'), kind: Kind.white, small: true, icon: Icons.receipt_long, onTap: () => billSetupPage(context)),
             const SizedBox(height: 8),
             Btn(t('Shop hours and holidays'), kind: Kind.white, small: true, icon: Icons.schedule, onTap: () => hoursPage(context)),
-            const SizedBox(height: 8),
-            Btn(t('Ask to change these'), kind: Kind.quiet, small: true, onTap: () => ticketSheet(context, t('Change my shop details'), profile: true)),
+              const SizedBox(height: 8),
+              Btn(t('Ask to change these'), kind: Kind.quiet, small: true, onTap: () => ticketSheet(context, t('Change my shop details'), profile: true)),
+            ],
           ])),
           if (api is MockApi) ...[gap, _Demo(api)],
           gap,

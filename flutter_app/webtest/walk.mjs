@@ -60,7 +60,11 @@ async function type(label, text) {
   const box = page.getByRole('textbox', { name: t(label) }).first()
   await box.click(); await page.waitForTimeout(400); await page.keyboard.type(text, { delay: 30 }); await page.waitForTimeout(600)
 }
-const help = async button => { await tap('Help', { optional: true }); await tap(button, { under: true }); await page.waitForTimeout(600) }
+const help = async button => {
+  // A press made while a page is still sliding in is lost, so look that Help really opened.
+  for (let i = 0; i < 3 && !(await boxes(t('Call Tyre It'))).length; i++) { await page.waitForTimeout(700); await tap('Help', { optional: true }) }
+  await tap(button, { under: true }); await page.waitForTimeout(600)
+}
 
 try {
   await page.goto(url + '?sem=1'); await page.waitForTimeout(3500)
@@ -86,15 +90,25 @@ try {
   await tap('Stock'); await shot('stock'); await tap(`${t('Check stock')} (5)`); await shot('check')
   await tap('Back'); await tap('Update many'); await shot('bulk'); await tap('Back')
   await tap('Add a tyre to my list', { under: true }); await shot('add'); await tap('CEAT SecuraDrive 205/55 R16'); await type('Your price for each (₹)', '5800'); await shot('add-price'); await tap('Send to Tyre It'); await shot('add-sent'); await tap('Back')
+  // A sale at the counter: search, tap the tyre, Sold.
+  await tap('Stock'); await page.mouse.move(W / 2, H / 2); await page.mouse.wheel(0, -6000); await page.waitForTimeout(600)
+  await tap('Sold at the counter'); await shot('sell'); await type('Search size or name', '185/65'); await tap('CEAT Milaze X3 185/65 R15'); await shot('sell-picked'); await tap('Sold 1 tyre'); await page.waitForTimeout(900); await shot('sold'); await tap('Undo', { under: true }); await shot('sale-undone'); await tap('Back')
   await tap('Money'); await shot('money'); await tap(t('Order {id}').replace('{id}', 'TI-2030')); await shot('payment'); await tap('Close', { optional: true }); await tap('Bills'); await shot('bills')
   await tap('Help'); await shot('help'); await page.mouse.move(W / 2, H / 2); await page.mouse.wheel(0, 2000); await shot('help-end')
   await help('A new order comes'); await shot('second-order')
   await tap('I cannot take this'); await shot('why-not'); await tap('I do not have this tyre'); await shot('after-no')
+  // Only some of them in the shop.
+  await help('A new order comes'); await tap('I cannot take this'); await tap('I have only some'); await shot('only-some'); await tap(t('Accept {n} of {total}').replace('{n}', '3').replace('{total}', '4')); await shot('part-accepted')
   await help('A customer asks if you have a tyre'); await shot('stock-question'); await tap(t('Yes, I have all {n}. Accept').replace('{n}', '4')); await shot('held')
   await help('A customer changes an order'); await shot('changed'); await tap('OK, I have seen this')
   await help('A customer cancels an order'); await shot('cancelled'); await tap('OK, I will not send it')
   await help('A replacement is approved'); await shot('return'); await tap('OK, I have seen this')
-  await tap('Today'); await tap('Take back the old tyre'); await shot('take-back'); await tap('Damaged', { under: true }); await tap('I have the old tyre', { under: true }); await shot('taken-back')
+  await tap('Today'); await tap('Take back the old tyre', { under: true }); await shot('take-back'); await tap('Damaged', { under: true }); await tap('I have the old tyre', { under: true }); await shot('taken-back')
+  // The owner adds a helper, who then signs in and sees no money.
+  await tap('Help'); await tap('My helpers', { under: true }); await type('Name', 'Ramesh'); await type('Mobile number', '9123456780'); await shot('helper-add'); await tap('Add', { under: true }); await page.waitForTimeout(900); await shot('helpers'); await tap('Back')
+  await page.mouse.move(W / 2, H / 2); await page.mouse.wheel(0, 6000); await page.waitForTimeout(600); await tap('Log out', { under: true }); await tap('Yes, log out'); await page.waitForTimeout(900)
+  await type('Mobile number', '9123456780'); await tap('Send code'); await tap('Use the sample number'); await tap('Sign in'); await page.waitForTimeout(1200); await tap('Stop ringing, look later', { optional: true }); await shot('helper-today'); await tap('Stock'); await shot('helper-stock'); await tap('Help'); await shot('helper-help')
+  await tap('Log out', { under: true }); await tap('Yes, log out'); await page.waitForTimeout(900); await tap('Use the sample number'); await tap('Send code'); await tap('Use the sample number'); await tap('Sign in'); await page.waitForTimeout(1200)
   await help('Pretend there is no internet'); await tap('Back', { optional: true }); await tap('Stock'); await shot('offline')
 } finally {
   if (errors.length) console.log('errors:', [...new Set(errors)].slice(0, 8))

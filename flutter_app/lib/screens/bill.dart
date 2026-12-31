@@ -132,6 +132,7 @@ class _BillChoiceState extends State<BillChoice> {
     if (b != null && b.issued) return _made(b);
     if (!useOwn && canMake) return _preview(b!);
     final blocked = b?.blockers ?? const <String, String>{};
+    if (store.helper) return Text(t('Ask the owner to add the bill for this order.'), style: ts(19, w: 700, c: C.maroon));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (blocked.containsKey('composition_scheme')) ...[Text(t('Shops in the composition scheme send their own bill.'), style: ts(17, w: 700, c: C.redDeep)), gap],
       if (blocked.containsKey('e_invoice_needed')) ...[Text(t('This customer needs an e-invoice. Make it in your billing software and send it here.'), style: ts(17, w: 700, c: C.redDeep)), gap],
@@ -154,10 +155,12 @@ class _BillChoiceState extends State<BillChoice> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (!typing) Fact(t('Bill to'), [b.buyerName, b.buyerAddress].nonNulls.join('\n')),
           if (b.buyerGstin != null) Fact(t('Customer’s GSTIN'), b.buyerGstin!),
-          for (final l in b.lines) Fact('${l.qty} × ${l.name}', rupees(l.totalPaise)),
-          const Divider(color: C.line, thickness: 2),
-          Fact(t('Bill total, tax included'), rupees(b.totalPaise)),
-          Text(t('GST inside it: {amount}', {'amount': rupees(b.gstPaise)}), style: ts(15, c: C.mute)),
+          for (final l in b.lines) Fact('${l.qty} × ${l.name}', store.helper ? '' : rupees(l.totalPaise)),
+          if (!store.helper) ...[
+            const Divider(color: C.line, thickness: 2),
+            Fact(t('Bill total, tax included'), rupees(b.totalPaise)),
+            Text(t('GST inside it: {amount}', {'amount': rupees(b.gstPaise)}), style: ts(15, c: C.mute)),
+          ],
         ])),
         gap,
         if (typing) ...[
@@ -171,10 +174,12 @@ class _BillChoiceState extends State<BillChoice> {
         Btn(t('Make the bill'), icon: Icons.check, kind: Kind.green, busy: busy, onTap: make),
         const SizedBox(height: 6),
         Text(t('A bill cannot be changed after it is made.'), textAlign: TextAlign.center, style: ts(15, c: C.mute)),
-        gap,
-        Btn(t('See the PDF first'), icon: Icons.visibility, kind: Kind.white, small: true, busy: looking, onTap: look),
-        gap,
-        Btn(t('Send my own bill instead'), kind: Kind.quiet, small: true, onTap: busy ? null : () => setState(() => useOwn = true)),
+        if (!store.helper) ...[
+          gap,
+          Btn(t('See the PDF first'), icon: Icons.visibility, kind: Kind.white, small: true, busy: looking, onTap: look),
+          gap,
+          Btn(t('Send my own bill instead'), kind: Kind.quiet, small: true, onTap: busy ? null : () => setState(() => useOwn = true)),
+        ],
       ]);
 
   Widget _made(OrderBill b) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -185,8 +190,7 @@ class _BillChoiceState extends State<BillChoice> {
               Text(t('Bill made and sent to Tyre It'), textAlign: TextAlign.center, style: ts(20, w: 800, c: C.maroon)),
               Text(b.number ?? '', style: ts(17, c: C.mute, tab: true)),
             ])),
-        gap,
-        Btn(t('Share the bill'), icon: Icons.share, onTap: () => shareBill(context, widget.o.id)),
+        if (!store.helper) ...[gap, Btn(t('Share the bill'), icon: Icons.share, onTap: () => shareBill(context, widget.o.id))],
         gap,
         Btn(t('Done'), kind: Kind.quiet, small: true, onTap: () => Navigator.pop(context)),
       ]);

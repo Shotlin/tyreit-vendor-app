@@ -48,6 +48,10 @@ class MockApi implements PartnerApi {
     _done.clear();
     _setup = _noSetup;
     _billed = {};
+    _helpers = [];
+    _sales = [];
+    _barcodes = {};
+    _who = null;
   }
 
   BillSetup _setup = _noSetup;
@@ -166,6 +170,10 @@ class MockApi implements PartnerApi {
       _done.addAll((j['done'] as List).cast());
       _setup = j['setup'] == null ? _noSetup : BillSetup.fromJson((j['setup'] as Map).cast());
       _billed = ((j['billed'] as Map?) ?? const {}).cast<String, String>();
+      _helpers = j['helpers'] == null ? [] : jsonList(j['helpers'], Helper.fromJson);
+      _sales = jsonList(j['sales'], CounterSale.fromJson);
+      _barcodes = ((j['barcodes'] as Map?) ?? const {}).cast<String, String>();
+      _who = j['who'] as String?;
     } catch (_) {
       reset();
     }
@@ -174,7 +182,8 @@ class MockApi implements PartnerApi {
   Future<void> _save() async {
     if (!persist) return;
     await (await SharedPreferences.getInstance())
-        .setString(_key, jsonEncode({'data': _data.toJson(), 'codes': _codes, 'next': _next, 'ids': _ids, 'done': _done.toList(), 'setup': _setup.toJson(), 'billed': _billed}));
+        .setString(_key, jsonEncode({'data': _data.toJson(), 'codes': _codes, 'next': _next, 'ids': _ids, 'done': _done.toList(), 'setup': _setup.toJson(), 'billed': _billed,
+          'helpers': [for (final h in _helpers) h.toJson()], 'sales': [for (final s in _sales) s.toJson()], 'barcodes': _barcodes, 'who': _who}));
   }
 
   Future<void> _net() async {
@@ -214,8 +223,105 @@ class MockApi implements PartnerApi {
   Future<void> verifyCode(String requestId, String code, {required String lang}) async {
     await _net();
     if (code != demoCode) throw const ApiException(ApiCode.otpInvalid);
-    if (requestId != demoPhone) throw const ApiException(ApiCode.notInvited);
+    final helping = _helpers.any((h) => h.phone == requestId);
+    if (requestId != demoPhone && !helping) throw const ApiException(ApiCode.notInvited);
+    _who = helping ? requestId : null;
+    await _save();
   }
+
+  List<Helper> _helpers = [];
+  List<CounterSale> _sales = [];
+  Map<String, String> _barcodes = {};
+
+  /// The signed-in helper's number; null is the owner.
+  String? _who;
+
+  @override
+  bool get helper => _who != null;
+
+  @override
+  Future<List<Helper>> helpers() async {
+    await _net();
+    _require(!helper, ApiCode.forbidden);
+    return [const Helper(id: 'owner', phone: demoPhone, name: demoPerson, owner: true, you: true), ..._helpers];
+  }
+
+  @override
+  Future<void> addHelper(String key, String name, String phone) => _once(key, () {
+        _require(!helper, ApiCode.forbidden);
+        _require(name.trim().isNotEmpty && RegExp(r'^\+91\d{10}$').hasMatch(phone), ApiCode.validation);
+        _require(phone != demoPhone && _helpers.every((h) => h.phone != phone), ApiCode.conflict);
+        _helpers = [..._helpers, Helper(id: _id('helper'), phone: phone, name: name.trim())];
+      });
+
+  @override
+  Future<void> removeHelper(String id) => _do(() => _helpers = [for (final h in _helpers) if (h.id != id) h]);
+
+  @override
+  Future<void> sell(String key, Map<String, int> items) => _once(key, () {
+        _require(items.isNotEmpty && items.entries.every((e) => e.value > 0), ApiCode.validation);
+        _require(items.entries.every((e) => _offer(e.key).onHand >= e.value), ApiCode.conflict);
+        var short = false;
+        final sold = <({String offerId, String name, String size, int qty})>[];
+        for (final e in items.entries) {
+          final s = _offer(e.key);
+          _stock(s.copy(onHand: s.onHand - e.value, stale: false, stockUpdatedAt: now()));
+          short = short || s.onHand - e.value < s.reserved;
+          sold.add((offerId: s.offerId, name: '${s.brandName} ${s.name}', size: s.size, qty: e.value));
+        }
+        final by = _helpers.where((h) => h.phone == _who).firstOrNull?.name;
+        _sales = [CounterSale(id: _id('sale'), at: now(), by: by, items: sold, shortForOrders: short), ..._sales];
+      });
+
+  @override
+  Future<List<CounterSale>> salesToday() async {
+    await _net();
+    final today = dateKey(now());
+    return [for (final s in _sales) if (dateKey(s.at) == today) s];
+  }
+
+  @override
+  Future<void> undoSale(String key, String id) => _once(key, () {
+        final sale = _sales.firstWhere((s) => s.id == id);
+        _require(sale.canUndo && !sale.undone, ApiCode.conflict);
+        for (final i in sale.items) {
+          final s = _offer(i.offerId);
+          _stock(s.copy(onHand: s.onHand + i.qty));
+        }
+        _sales = [for (final s in _sales) s.id == id ? CounterSale(id: s.id, at: s.at, by: s.by, items: s.items, undone: true, canUndo: false) : s];
+      });
+
+  @override
+  Future<String?> barcode(String code) async {
+    await _net();
+    return _barcodes[code];
+  }
+
+  @override
+  Future<void> linkBarcode(String code, String offerId) => _do(() {
+        _require(RegExp(r'^[A-Za-z0-9._-]{4,64}$').hasMatch(code), ApiCode.validation);
+        _barcodes[code] = _offer(offerId).offerId;
+      });
+
+  @override
+  Future<void> acceptPartial(String key, String partId, Map<String, int> have) => _once(key, () {
+        final o = _order(partId);
+        _require(o.status == PartStatus.placed && !o.invoiceUploaded);
+        _require(o.lines.every((l) => (have[l.key] ?? -1) >= 0 && have[l.key]! <= l.qty), ApiCode.validation);
+        final kept = [for (final l in o.lines) if (have[l.key]! > 0) l.withQty(have[l.key]!)];
+        final rest = [for (final l in o.lines) if (have[l.key]! < l.qty) l.withQty(l.qty - have[l.key]!)];
+        _require(kept.isNotEmpty && rest.isNotEmpty, ApiCode.validation);
+        int net(List<OrderLine> lines) => lines.fold(0, (a, l) => a + l.unitNetPaise * l.qty);
+        int price(List<OrderLine> lines) => lines.fold(0, (a, l) => a + l.unitPricePaise * l.qty);
+        _hold(rest, -1);
+        for (final l in rest) {
+          final s = _bySku(l.sku);
+          _stock(s.copy(onHand: s.reserved));
+        }
+        _put(o.copy(status: PartStatus.accepted, lines: kept, netPayablePaise: net(kept), invoiceAmountPaise: price(kept)));
+        final gone = o.copy(status: PartStatus.rejected, lines: rest, netPayablePaise: net(rest), invoiceAmountPaise: price(rest)).toJson()..['id'] = '${o.id}-rest';
+        _put(PartnerOrder.fromJson(gone));
+      });
 
   @override
   Future<void> logout() async {}
@@ -230,7 +336,9 @@ class MockApi implements PartnerApi {
     // The server works out what is stale.
     _data = _data.copy(stock: [for (final s in _data.stock) s.copy(stale: t.difference(s.stockUpdatedAt) > const Duration(days: 3, hours: 12))]);
     _data = _data.copy(settlements: [for (final s in _data.settlements) _due(s)]);
-    return _data;
+    // Whoever signed in sees their own name and number.
+    final me = _helpers.where((h) => h.phone == _who).firstOrNull;
+    return _data.copy(personName: me?.name ?? demoPerson, personPhone: me?.phone ?? demoPhone);
   }
 
   Settlement _due(Settlement s) {
