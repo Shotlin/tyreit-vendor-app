@@ -109,6 +109,16 @@ layout.** Make one bill on a test order, give it to your CA, and ask about these
 If something is wrong, rates and codes can be changed on the server without a new app. A bill already
 made never changes.
 
+## 6. WhatsApp alerts (when you want real messages)
+
+A dealer turns these on under **Help > WhatsApp alerts**. Until you connect a WhatsApp Business
+account the server only pretends to send, and the app says so ("Test mode").
+
+To make them real you need a Meta Business account, a phone number that is not already on WhatsApp, and
+Meta's approval of the message texts. Meta charges for messages. The steps are in
+`Tyre It Backend/docs/WHATSAPP.md`; the keys go on the server only, never into the app or git. Nothing has
+been sent to a real phone yet.
+
 ## Still to be done before real dealers
 
 - A real server with real SMS codes, payments and file storage.

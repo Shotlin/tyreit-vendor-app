@@ -10,6 +10,7 @@ import '../ui/theme.dart';
 import 'common.dart';
 import 'flows.dart';
 import 'helpers.dart';
+import 'whatsapp.dart';
 import 'hours.dart';
 import 'bill.dart';
 import 'ring.dart';
@@ -81,6 +82,8 @@ class Profile extends StatelessWidget {
               const SizedBox(height: 8),
             ],
             if (!store.helper) ...[
+              Btn(t('WhatsApp alerts'), kind: Kind.white, small: true, icon: Icons.chat, onTap: () => whatsappPage(context)),
+              const SizedBox(height: 8),
               Btn(t('My helpers'), kind: Kind.white, small: true, icon: Icons.group, onTap: () => helpersPage(context)),
               const SizedBox(height: 8),
               Btn(t('Your GST bill'), kind: Kind.white, small: true, icon: Icons.receipt_long, onTap: () => billSetupPage(context)),

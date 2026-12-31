@@ -77,6 +77,17 @@ abstract class PartnerApi {
   /// Accepts the tyres the shop has; [have] names every line of the order.
   Future<void> acceptPartial(String key, String partId, Map<String, int> have);
 
+  Future<ShopNumbers> numbers();
+  Future<AlertSettings> alertSettings();
+  Future<AlertSettings> saveAlerts(bool whatsapp, String? number);
+
+  /// Sends one message now; true when it went (or would have, in test mode).
+  Future<bool> testAlert();
+  Future<List<Claim>> claims();
+
+  /// [claim] has the names of the contract: tyreName, damage, fileIds, …
+  Future<String> addClaim(String key, Map<String, Object?> claim);
+
   Future<BillSetup> billSetup();
 
   /// [input] has the names of the contract: gstin, prefix, address, …

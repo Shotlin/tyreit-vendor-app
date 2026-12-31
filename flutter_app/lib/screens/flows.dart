@@ -103,6 +103,13 @@ Future<void> doNext(BuildContext context, PartnerOrder o) async {
 
 Future<void> billSheet(BuildContext context, PartnerOrder o) => sheet(context, title: t('The bill'), builder: (_) => BillChoice(o, own: _Bill(o)));
 
+/// A photo from the camera or the gallery, shrunk to send.
+Future<({String name, Uint8List bytes})?> pickPhoto(bool camera) async {
+  if (fakePick != null) return fakePick!(camera);
+  final x = await ImagePicker().pickImage(source: camera ? ImageSource.camera : ImageSource.gallery, maxWidth: 1600, imageQuality: 80);
+  return x == null ? null : (name: x.name, bytes: await x.readAsBytes());
+}
+
 /// A signature or stamp: a picture only, shrunk, as JPEG where the phone can.
 Future<({String name, Uint8List bytes})?> pickSignature(bool camera) async {
   if (fakePick != null) return fakePick!(camera);

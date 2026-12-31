@@ -396,6 +396,25 @@ class HttpApi implements PartnerApi {
   }
 
   @override
+  Future<ShopNumbers> numbers() async => ShopNumbers.fromJson(await _json('GET', '/v1/partner/insights', query: {'days': '30'}));
+
+  @override
+  Future<AlertSettings> alertSettings() async => AlertSettings.fromJson(await _json('GET', '/v1/partner/alerts'));
+
+  @override
+  Future<AlertSettings> saveAlerts(bool whatsapp, String? number) async =>
+      AlertSettings.fromJson(await _json('PUT', '/v1/partner/alerts', json: {'whatsapp': whatsapp, 'number': ?number}));
+
+  @override
+  Future<bool> testAlert() async => (await _json('POST', '/v1/partner/alerts/test', json: const <String, Object?>{}))['status'] == 'sent';
+
+  @override
+  Future<List<Claim>> claims() async => jsonList((await _json('GET', '/v1/partner/warranty-claims'))['items'], Claim.fromJson);
+
+  @override
+  Future<String> addClaim(String key, Map<String, Object?> claim) async => (await _json('POST', '/v1/partner/warranty-claims', json: claim, key: key))['number'] as String;
+
+  @override
   Future<BillSetup> billSetup() async => BillSetup.fromJson(await _json('GET', '/v1/partner/bill-setup'));
 
   @override

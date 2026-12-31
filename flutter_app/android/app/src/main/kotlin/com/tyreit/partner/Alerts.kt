@@ -60,7 +60,7 @@ object Alerts {
         val words = words(c)
         val kind = if (data["type"] == "test") "test" else data["kind"].orEmpty()
         val title = words.getString("title_$kind", null) ?: data["title"] ?: "Tyre It"
-        val body = listOf(data["orderNumber"].orEmpty(), words.getString("open", null) ?: data["body"].orEmpty())
+        val body = listOf(data["orderNumber"].orEmpty(), words.getString(if (ring) "open" else "openNews", null) ?: data["body"].orEmpty())
             .filter { it.isNotEmpty() }.joinToString(" · ")
         val intent = Intent(c, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)

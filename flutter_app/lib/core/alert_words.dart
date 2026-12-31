@@ -13,5 +13,7 @@ Map<String, String> alertWords() => {
       'title_booking': t('New booking'),
       'title_payment_received': t('Customer has paid'),
       'title_payout': t('Payment sent to your bank'),
+      'title_warranty': t('News about a warranty claim'),
+      'openNews': t('Open the app to see'),
       'title_test': t('Test ring'),
     };

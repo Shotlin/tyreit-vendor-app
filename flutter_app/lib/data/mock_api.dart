@@ -52,6 +52,8 @@ class MockApi implements PartnerApi {
     _sales = [];
     _barcodes = {};
     _who = null;
+    _alerts = const AlertSettings();
+    _claims = [];
   }
 
   BillSetup _setup = _noSetup;
@@ -174,6 +176,8 @@ class MockApi implements PartnerApi {
       _sales = jsonList(j['sales'], CounterSale.fromJson);
       _barcodes = ((j['barcodes'] as Map?) ?? const {}).cast<String, String>();
       _who = j['who'] as String?;
+      _alerts = j['alerts'] == null ? const AlertSettings() : AlertSettings.fromJson((j['alerts'] as Map).cast());
+      _claims = jsonList(j['claims'], Claim.fromJson);
     } catch (_) {
       reset();
     }
@@ -183,7 +187,8 @@ class MockApi implements PartnerApi {
     if (!persist) return;
     await (await SharedPreferences.getInstance())
         .setString(_key, jsonEncode({'data': _data.toJson(), 'codes': _codes, 'next': _next, 'ids': _ids, 'done': _done.toList(), 'setup': _setup.toJson(), 'billed': _billed,
-          'helpers': [for (final h in _helpers) h.toJson()], 'sales': [for (final s in _sales) s.toJson()], 'barcodes': _barcodes, 'who': _who}));
+          'helpers': [for (final h in _helpers) h.toJson()], 'sales': [for (final s in _sales) s.toJson()], 'barcodes': _barcodes, 'who': _who,
+          'alerts': _alerts.toJson(), 'claims': [for (final c in _claims) c.toJson()]}));
   }
 
   Future<void> _net() async {
@@ -230,6 +235,72 @@ class MockApi implements PartnerApi {
   }
 
   List<Helper> _helpers = [];
+  AlertSettings _alerts = const AlertSettings();
+  List<Claim> _claims = [];
+
+  @override
+  Future<ShopNumbers> numbers() async {
+    await _net();
+    final low = _data.stock.where((s) => s.free <= 2 && s.status == OfferStatus.active).take(3).toList();
+    final best = _data.stock.first;
+    return ShopNumbers(sentences: [
+      if (low.isNotEmpty)
+        Insight('running_out', tone: 'warn', values: {'name': '${low.first.brandName} ${low.first.name}', 'size': low.first.size, 'free': low.first.free, 'daysLeft': low.first.free * 3, 'soldPerWeek': 2}),
+      const Insight('answer_time', tone: 'good', values: {'minutes': 4, 'allowed': 15}),
+      const Insight('on_time', tone: 'good', values: {'percent': 96, 'orders': 25, 'days': 30}),
+      Insight('top_seller', values: {'name': '${best.brandName} ${best.name}', 'size': best.size, 'sold': 14, 'days': 30}),
+    ], topSellers: [
+      (name: '${best.brandName} ${best.name}', size: best.size, sold: 14),
+    ], runningOut: [
+      for (final s in low) (name: '${s.brandName} ${s.name}', size: s.size, free: s.free),
+    ], missed: const [
+      (name: 'CEAT SecuraDrive', size: '205/55 R16', waiting: 2, refused: 0),
+    ]);
+  }
+
+  @override
+  Future<AlertSettings> alertSettings() async {
+    await _net();
+    _require(!helper, ApiCode.forbidden);
+    return _alerts;
+  }
+
+  @override
+  Future<AlertSettings> saveAlerts(bool whatsapp, String? number) async {
+    await _do(() {
+      _require(!helper, ApiCode.forbidden);
+      _require(!whatsapp || RegExp(r'^\+91\d{10}$').hasMatch(number ?? _alerts.number ?? ''), ApiCode.validation);
+      _alerts = AlertSettings(whatsapp: whatsapp, number: number ?? _alerts.number);
+    });
+    return _alerts;
+  }
+
+  @override
+  Future<bool> testAlert() async {
+    await _net();
+    _require(_alerts.whatsapp && _alerts.number != null);
+    return true;
+  }
+
+  @override
+  Future<List<Claim>> claims() async {
+    await _net();
+    return _claims;
+  }
+
+  @override
+  Future<String> addClaim(String key, Map<String, Object?> claim) async {
+    final number = 'WC-${1001 + _claims.length}';
+    await _once(key, () {
+      final name = '${claim['tyreName'] ?? ''}'.trim();
+      _require(name.length >= 2 && claimDamage.contains(claim['damage']) && (claim['fileIds'] as List).isNotEmpty, ApiCode.validation);
+      _claims = [
+        Claim(id: _id('claim'), number: number, at: now(), status: 'submitted', tyreName: name, damage: '${claim['damage']}', weekCode: claim['weekCode'] as String?, customerName: claim['customerName'] as String?),
+        ..._claims,
+      ];
+    });
+    return number;
+  }
   List<CounterSale> _sales = [];
   Map<String, String> _barcodes = {};
 

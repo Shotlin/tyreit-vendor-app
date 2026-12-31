@@ -14,6 +14,9 @@ Flutter codebase, in English and Hindi.
 | Sold at the counter | Tap the tyre, press Sold; undo from the list. (Android) scan its barcode or read the size with the camera. |
 | Part of an order | "I have only some": accept the tyres in the shop, the rest goes back to Tyre It. |
 | My helpers | The owner lets a worker sign in. A helper takes orders and counts stock and sees no money. |
+| My shop’s numbers | What is running out, what sells, how fast orders are answered, in plain sentences. No money in it. |
+| WhatsApp alerts | A message for each new order. Test mode (nothing is sent) until a WhatsApp Business account is connected. |
+| Warranty claim | Photos, the tyre, what is wrong, the week number; then where the claim stands. |
 | Shop hours | Close for a while, weekly hours and holidays. |
 | Make orders ring | (Android) The phone settings that decide whether an order rings, and a test. |
 | Money | What is coming and on which date (or why it waits), what was paid, statement, bills. |
@@ -78,6 +81,9 @@ flutter test test/live_stage3_test.dart --dart-define=LIVE_STAGE3=http://localho
 That one does a counter sale and takes it back, saves a barcode, adds and removes a helper, and accepts
 part of a waiting order. The server gives a number three sign-in codes in ten minutes; to use another
 demo dealer add `--dart-define=LIVE_DEALER=+919000000103`.
+
+`test/live_stage4_test.dart` (with `LIVE_STAGE4`) reads the shop's numbers, turns WhatsApp alerts on and
+off, and sends one warranty claim.
 
 `python test/fixtures/make.py` rebuilds the samples in `test/fixtures/contract.json` after the
 contract changes.

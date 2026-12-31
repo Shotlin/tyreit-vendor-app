@@ -106,9 +106,15 @@ try {
   await tap('Today'); await tap('Take back the old tyre', { under: true }); await shot('take-back'); await tap('Damaged', { under: true }); await tap('I have the old tyre', { under: true }); await shot('taken-back')
   // The owner adds a helper, who then signs in and sees no money.
   await tap('Help'); await tap('My helpers', { under: true }); await type('Name', 'Ramesh'); await type('Mobile number', '9123456780'); await shot('helper-add'); await tap('Add', { under: true }); await page.waitForTimeout(900); await shot('helpers'); await tap('Back')
-  await page.mouse.move(W / 2, H / 2); await page.mouse.wheel(0, 6000); await page.waitForTimeout(600); await tap('Log out', { under: true }); await tap('Yes, log out'); await page.waitForTimeout(900)
+  await page.mouse.move(W / 2, H / 2); await tap('Log out', { under: true }); await tap('Yes, log out'); await page.waitForTimeout(900)
   await type('Mobile number', '9123456780'); await tap('Send code'); await tap('Use the sample number'); await tap('Sign in'); await page.waitForTimeout(1200); await tap('Stop ringing, look later', { optional: true }); await shot('helper-today'); await tap('Stock'); await shot('helper-stock'); await tap('Help'); await shot('helper-help')
   await tap('Log out', { under: true }); await tap('Yes, log out'); await page.waitForTimeout(900); await tap('Use the sample number'); await tap('Send code'); await tap('Use the sample number'); await tap('Sign in'); await page.waitForTimeout(1200)
+  // Numbers, a warranty claim and WhatsApp alerts.
+  await tap('Today'); await tap('My shop’s numbers', { under: true }); await shot('numbers'); await tap('Back')
+  await tap('Warranty claim', { under: true }); await shot('claims'); await tap('New claim'); picked = ['photo.jpg', 'image/jpeg', '../test/fixtures/signature.jpg']
+  await tap('Take a photo'); await page.waitForTimeout(900); await type('Which tyre (name and size)', 'CEAT Milaze X3 185/65 R15'); await shot('claim-new')
+  await page.mouse.move(W / 2, H / 2); await page.mouse.wheel(0, 250); await page.waitForTimeout(600); await tap('Bulge', { under: true }); await shot('claim-damage'); await tap('Send claim'); await page.waitForTimeout(900); await shot('claim-sent'); await tap('Back')
+  await tap('Help'); await tap('WhatsApp alerts', { under: true }); await type('WhatsApp number', '9812345678'); await tap('Send a test message'); await page.waitForTimeout(600); await shot('whatsapp'); await tap('Back'); await tap('Back', { optional: true }); await tap('Today')
   await help('Pretend there is no internet'); await tap('Back', { optional: true }); await tap('Stock'); await shot('offline')
 } finally {
   if (errors.length) console.log('errors:', [...new Set(errors)].slice(0, 8))

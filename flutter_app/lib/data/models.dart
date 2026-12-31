@@ -123,7 +123,9 @@ enum EventKind implements Wire {
   changeRequest('change_request'),
   stockCheck('stock_check'),
   paymentReceived('payment_received'),
-  payout('payout');
+  payout('payout'),
+  booking('booking'),
+  warranty('warranty');
 
   const EventKind(this.wire);
   @override
@@ -1024,4 +1026,64 @@ class CounterSale {
         'canUndo': canUndo,
         'shortForOrders': shortForOrders,
       };
+}
+
+/// One thing worth telling a dealer, as a code the app words itself.
+class Insight {
+  final String code, tone, text;
+  final Map<String, Object?> values;
+  const Insight(this.code, {this.tone = 'info', this.text = '', this.values = const {}});
+  static Insight fromJson(Map<String, Object?> j) =>
+      Insight(j['code'] as String, tone: j['tone'] as String, text: j['text'] as String? ?? '', values: ((j['values'] as Map?) ?? const {}).cast());
+}
+
+/// The shop's own numbers; no money in them.
+class ShopNumbers {
+  final int days;
+  final List<Insight> sentences;
+  final List<({String name, String size, int sold})> topSellers;
+  final List<({String name, String size, int free})> runningOut;
+  final List<({String name, String size, int waiting, int refused})> missed;
+  const ShopNumbers({this.days = 30, this.sentences = const [], this.topSellers = const [], this.runningOut = const [], this.missed = const []});
+  static ShopNumbers fromJson(Map<String, Object?> j) => ShopNumbers(
+      days: _int(j['days']),
+      sentences: jsonList(j['sentences'], Insight.fromJson),
+      topSellers: jsonList(j['topSellers'], (i) => (name: i['name'] as String, size: i['size'] as String, sold: _int(i['sold']))),
+      runningOut: jsonList(j['runningOut'], (i) => (name: i['name'] as String, size: i['size'] as String, free: _int(i['free']))),
+      missed: jsonList(j['missed'], (i) => (name: i['name'] as String, size: i['size'] as String, waiting: _int(i['waiting']), refused: _int(i['refused']))));
+}
+
+/// WhatsApp messages for new orders. [delivery] is 'live', 'simulated' or 'off'.
+class AlertSettings {
+  final bool whatsapp;
+  final String? number;
+  final String delivery;
+  const AlertSettings({this.whatsapp = false, this.number, this.delivery = 'simulated'});
+  Map<String, Object?> toJson() => {'whatsapp': whatsapp, 'number': number, 'delivery': delivery};
+  static AlertSettings fromJson(Map<String, Object?> j) =>
+      AlertSettings(whatsapp: j['whatsapp'] as bool? ?? false, number: j['number'] as String?, delivery: j['delivery'] as String? ?? 'off');
+}
+
+/// The kinds of damage the contract knows, in the order they are offered.
+const claimDamage = ['manufacturing_defect', 'bulge', 'sidewall_cut', 'crack', 'tread_separation', 'uneven_wear', 'bead_damage', 'other'];
+
+/// A tyre sent to Tyre It for a warranty decision.
+class Claim {
+  final String id, number, status, tyreName, damage;
+  final DateTime at;
+  final String? weekCode, officeNote, customerName;
+  const Claim(
+      {required this.id, required this.number, required this.at, required this.status, required this.tyreName, required this.damage, this.weekCode, this.officeNote, this.customerName});
+  Map<String, Object?> toJson() =>
+      {'id': id, 'number': number, 'at': at.toIso8601String(), 'status': status, 'tyreName': tyreName, 'damage': damage, 'weekCode': weekCode, 'officeNote': officeNote, 'customerName': customerName};
+  static Claim fromJson(Map<String, Object?> j) => Claim(
+      id: j['id'] as String,
+      number: j['number'] as String,
+      at: DateTime.parse(j['at'] as String).toLocal(),
+      status: j['status'] as String,
+      tyreName: j['tyreName'] as String,
+      damage: j['damage'] as String,
+      weekCode: j['weekCode'] as String?,
+      officeNote: j['officeNote'] as String?,
+      customerName: j['customerName'] as String?);
 }

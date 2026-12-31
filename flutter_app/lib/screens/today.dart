@@ -6,6 +6,8 @@ import '../data/models.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
 import 'common.dart';
+import 'numbers.dart';
+import 'warranty.dart';
 import 'flows.dart';
 import 'hours.dart';
 import 'jobs.dart';
@@ -65,6 +67,10 @@ class Today extends StatelessWidget {
             gap,
           ],
           Btn(t('Sold at the counter'), icon: Icons.point_of_sale, kind: Kind.white, small: true, onTap: () => context.push('/sell')),
+          const SizedBox(height: 8),
+          Btn(t('My shop’s numbers'), icon: Icons.insights, kind: Kind.white, small: true, onTap: () => numbersPage(context)),
+          const SizedBox(height: 8),
+          Btn(t('Warranty claim'), icon: Icons.verified_user, kind: Kind.white, small: true, onTap: () => claimsPage(context)),
           gap,
           if (!store.helper) Box(label: t('Money coming to you'), onTap: () => context.go('/money'), child: Row(children: [
             const Icon(Icons.account_balance_wallet, color: C.leaf, size: 34),

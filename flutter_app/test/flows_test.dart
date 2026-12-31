@@ -234,6 +234,58 @@ void main() {
     });
   }
 
+  for (final language in ['en', 'hi']) {
+    testWidgets('the shop’s numbers read as sentences ($language)', (tester) async {
+      await start(tester, language: language);
+      await later(tester);
+      await tap(tester, button(t('My shop’s numbers')));
+      expect(find.text(t('You usually answer an order in {n} minutes.', {'n': '4'})), findsOneWidget);
+      expect(find.textContaining('₹'), findsNothing);
+      for (var i = 0; i < 4; i++) {
+        await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+        await tester.pumpAndSettle();
+      }
+      expect(tester.takeException(), isNull);
+      await finish(tester);
+    });
+
+    testWidgets('WhatsApp alerts say they are in test mode ($language)', (tester) async {
+      await start(tester, language: language);
+      await later(tester);
+      await go(tester, '/profile');
+      await tap(tester, button(t('WhatsApp alerts')));
+      expect(find.text(t('Test mode: no real WhatsApp message is sent yet.')), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, t('WhatsApp number')), '9812345678');
+      await tap(tester, button(t('Send a test message')));
+      final saved = await store.api.alertSettings();
+      expect((saved.whatsapp, saved.number), (true, '+919812345678'));
+      await finish(tester);
+    });
+
+    testWidgets('a warranty claim goes with photos and the damage ($language)', (tester) async {
+      await start(tester, language: language);
+      await later(tester);
+      await tap(tester, button(t('Warranty claim')));
+      await tap(tester, button(t('New claim')));
+      await tap(tester, button(t('Send claim')));
+      expect(await store.api.claims(), isEmpty);
+      await tap(tester, button(t('Take a photo')));
+      final field = find.widgetWithText(TextField, t('Which tyre (name and size)'));
+      await tester.scrollUntilVisible(field, 200, scrollable: find.byType(Scrollable).last);
+      await tester.enterText(field, 'CEAT Milaze X3 185/65 R15');
+      await tester.scrollUntilVisible(find.text(t('Bulge')), 200, scrollable: find.byType(Scrollable).last);
+      await tester.ensureVisible(find.text(t('Bulge')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t('Bulge')));
+      await tester.pumpAndSettle();
+      await tap(tester, button(t('Send claim')));
+      final claim = (await store.api.claims()).single;
+      expect((claim.damage, claim.tyreName, claim.status), ('bulge', 'CEAT Milaze X3 185/65 R15', 'submitted'));
+      expect(find.textContaining(claim.number), findsOneWidget);
+      await finish(tester);
+    });
+  }
+
   test('a size and a week are read from the words on a tyre', () {
     expect(parseTyre('CEAT MILAZE X3\n185/65 R15 88T\nDOT 1CY7 ABCD 3225'), (size: '185/65 R15', week: '3225'));
     expect(parseTyre('100/90-17 55P').size, '100/90-17');
