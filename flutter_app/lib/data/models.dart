@@ -703,3 +703,127 @@ class Availability {
 
 /// 'YYYY-MM-DD', as the contract writes a day.
 String dateKey(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
+
+enum JobStatus implements Wire {
+  scheduled('scheduled'),
+  checkedIn('checked_in'),
+  awaitingApproval('awaiting_approval'),
+  inProgress('in_progress'),
+  completed('completed'),
+  cancelled('cancelled');
+
+  const JobStatus(this.wire);
+  @override
+  final String wire;
+}
+
+/// The one thing to do now on a booking. [none] stands for null.
+enum JobNext implements Wire {
+  none(''),
+  acceptOrder('accept_order'),
+  markReady('mark_ready'),
+  addInvoice('add_invoice'),
+  waitForTyres('wait_for_tyres'),
+  checkIn('check_in'),
+  start('start'),
+  waitForApproval('wait_for_approval'),
+  checkFitment('check_fitment'),
+  finish('finish');
+
+  const JobNext(this.wire);
+  @override
+  final String wire;
+}
+
+/// A tyre to be fitted. Who supplies one that is not [yours] is never said.
+class JobTyre {
+  final String name, size, state;
+  final int qty;
+  final bool yours;
+  const JobTyre({required this.name, required this.size, required this.qty, this.yours = true, this.state = 'ready'});
+  bool get here => state == 'arrived' || state == 'ready' || state == 'fitted';
+  Map<String, Object?> toJson() => {'name': name, 'size': size, 'qty': qty, 'yours': yours, 'state': state, 'type': 'tyre'};
+  static JobTyre fromJson(Map<String, Object?> j) => JobTyre(name: j['name'] as String, size: j['size'] as String, qty: _int(j['qty']), yours: j['yours'] as bool, state: j['state'] as String);
+}
+
+/// `PartnerJob` in the contract: a vehicle booked at this shop.
+class Job {
+  final String id, date, slot;
+  final String? partId, orderNumber, customerName, customerPhone, vehicle;
+  final JobStatus status;
+  final JobNext next;
+  final List<JobTyre> tyres;
+
+  /// Extra work as 'name' lines.
+  final List<String> work;
+  final bool fitmentVerified, needsCustomerCode;
+  const Job(
+      {required this.id,
+      required this.date,
+      required this.slot,
+      this.partId,
+      this.orderNumber,
+      this.customerName,
+      this.customerPhone,
+      this.vehicle,
+      this.status = JobStatus.scheduled,
+      this.next = JobNext.checkIn,
+      this.tyres = const [],
+      this.work = const [],
+      this.fitmentVerified = false,
+      this.needsCustomerCode = false});
+
+  bool get open => status != JobStatus.completed && status != JobStatus.cancelled;
+
+  /// Work to do at the vehicle. The order's own steps are on the order's card.
+  bool get atVehicle => open && const [JobNext.checkIn, JobNext.start, JobNext.checkFitment, JobNext.finish, JobNext.waitForTyres, JobNext.waitForApproval].contains(next);
+
+  Job copy({JobStatus? status, JobNext? next, bool? fitmentVerified}) => Job(
+      id: id,
+      date: date,
+      slot: slot,
+      partId: partId,
+      orderNumber: orderNumber,
+      customerName: customerName,
+      customerPhone: customerPhone,
+      vehicle: vehicle,
+      status: status ?? this.status,
+      next: next ?? this.next,
+      tyres: tyres,
+      work: work,
+      fitmentVerified: fitmentVerified ?? this.fitmentVerified,
+      needsCustomerCode: needsCustomerCode);
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'date': date,
+        'slot': slot,
+        'partId': partId,
+        'orderNumber': orderNumber,
+        'customerName': customerName,
+        'customerPhone': customerPhone,
+        'vehicle': vehicle,
+        'status': status.wire,
+        'next': next == JobNext.none ? null : next.wire,
+        'tyres': [for (final t in tyres) t.toJson()],
+        'work': [for (final w in work) {'name': w}],
+        'fitmentVerified': fitmentVerified,
+        'needsCustomerCode': needsCustomerCode,
+      };
+
+  static Job fromJson(Map<String, Object?> j) => Job(
+      id: j['id'] as String,
+      date: j['date'] as String,
+      slot: j['slot'] as String,
+      partId: j['partId'] as String?,
+      orderNumber: j['orderNumber'] as String?,
+      customerName: j['customerName'] as String?,
+      customerPhone: j['customerPhone'] as String?,
+      vehicle: j['vehicle'] as String?,
+      status: wire(JobStatus.values, j['status']),
+      next: wire(JobNext.values, j['next']),
+      tyres: jsonList(j['tyres'], JobTyre.fromJson),
+      work: [for (final w in (j['work'] as List?) ?? const []) '${(w as Map)['name']}'],
+      fitmentVerified: j['fitmentVerified'] as bool? ?? false,
+      needsCustomerCode: j['needsCustomerCode'] as bool? ?? false);
+}

@@ -56,6 +56,9 @@ abstract class PartnerApi {
   Future<void> addOffer({required String productId, required int netPricePaise, required int onHand, String? retreader, String? inspectionNote});
 
   Future<void> openTicket(String topic, String message, {String? orderId});
+  /// Moves a booking on. Finishing needs the customer's code when the job says so.
+  Future<void> updateJob(String jobId, {JobStatus? status, bool? fitmentVerified, String? refusedFitmentReason, String? otp});
+
   /// Closed until [until] and open again by itself; null reopens now.
   Future<void> pause(DateTime? until);
 
@@ -146,6 +149,7 @@ class Snapshot {
   final List<Ticket> tickets;
   final List<ChangeRequest> changes;
   final Availability availability;
+  final List<Job> jobs;
   final AppConfig config;
   const Snapshot(
       {required this.partner,
@@ -158,9 +162,10 @@ class Snapshot {
       required this.tickets,
       this.changes = const [],
       this.availability = const Availability(),
+      this.jobs = const [],
       this.config = const AppConfig()});
 
-  Snapshot copy({List<StockItem>? stock, List<PartnerOrder>? orders, List<PartnerEvent>? events, List<Settlement>? settlements, List<Ticket>? tickets, List<ChangeRequest>? changes, Availability? availability}) => Snapshot(
+  Snapshot copy({List<StockItem>? stock, List<PartnerOrder>? orders, List<PartnerEvent>? events, List<Settlement>? settlements, List<Ticket>? tickets, List<ChangeRequest>? changes, Availability? availability, List<Job>? jobs}) => Snapshot(
       partner: partner,
       personName: personName,
       personPhone: personPhone,
@@ -171,6 +176,7 @@ class Snapshot {
       tickets: tickets ?? this.tickets,
       changes: changes ?? this.changes,
       availability: availability ?? this.availability,
+      jobs: jobs ?? this.jobs,
       config: config);
 
   Map<String, Object?> toJson() => {
@@ -184,6 +190,7 @@ class Snapshot {
         'tickets': [for (final t in tickets) t.toJson()],
         'changes': [for (final c in changes) c.toJson()],
         'availability': availability.toJson(),
+        'jobs': [for (final j in jobs) j.toJson()],
         'config': config.toJson(),
       };
 
@@ -197,6 +204,7 @@ class Snapshot {
       settlements: jsonList(j['settlements'], Settlement.fromJson),
       tickets: jsonList(j['tickets'], Ticket.fromJson),
       changes: jsonList(j['changes'], ChangeRequest.fromJson),
+      jobs: jsonList(j['jobs'], Job.fromJson),
       availability: j['availability'] == null ? const Availability() : Availability.fromJson((j['availability'] as Map).cast()),
       config: AppConfig.fromJson((j['config'] as Map? ?? const {}).cast()));
 }

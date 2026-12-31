@@ -150,3 +150,20 @@ List<Settlement> sampleSettlements(DateTime now) => [
     ];
 
 final sampleAvailability = Availability(week: [for (var d = 0; d < 7; d++) DayHours(day: d, from: '00:00', to: '23:59')]);
+
+/// The code the sample customer says when the fitting is done.
+const sampleJobCode = '3690';
+
+/// A car booked for fitting this afternoon, with tyres another shop supplies.
+List<Job> sampleJobs(DateTime now) => [
+      Job(
+          id: 'job-1',
+          date: dateKey(now),
+          slot: '15:00',
+          customerName: 'Anil Verma',
+          customerPhone: '+919000000204',
+          vehicle: 'UP93 AB 1234 · Maruti Swift',
+          tyres: const [JobTyre(name: 'CEAT SecuraDrive', size: '165/80 R14', qty: 2, yours: false, state: 'arrived')],
+          work: const ['Wheel balancing'],
+          needsCustomerCode: true),
+    ];

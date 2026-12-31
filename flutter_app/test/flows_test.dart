@@ -102,7 +102,29 @@ void main() {
   });
 
   for (final language in ['en', 'hi']) {
-    testWidgets('closing for an hour and opening again', (tester) async {
+    for (final language in ['en', 'hi']) {
+    testWidgets('a vehicle booked for fitting goes from arrived to done ($language)', (tester) async {
+      await start(tester, language: language);
+      await later(tester);
+      // The sample booking is at 15:00 today.
+      await tap(tester, button(t('Vehicle has arrived')));
+      await tap(tester, button(t('Start work')));
+      await tap(tester, button(t('Check the fit')));
+      await tap(tester, button(t('All checked')));
+      await tap(tester, button(t('Work done — enter code')));
+      await tester.enterText(find.byType(TextField), '0000');
+      await tester.pumpAndSettle();
+      await tap(tester, button(t('Finish the job')));
+      expect(find.text(t('Wrong code. Ask again.')), findsWidgets);
+      await tester.enterText(find.byType(TextField), sampleJobCode);
+      await tester.pumpAndSettle();
+      await tap(tester, button(t('Finish the job')));
+      expect(store.data!.jobs.single.status, JobStatus.completed);
+      await finish(tester);
+    });
+  }
+
+  testWidgets('closing for an hour and opening again', (tester) async {
     await start(tester);
     await later(tester);
     expect(find.text('Shop is open'), findsOneWidget);

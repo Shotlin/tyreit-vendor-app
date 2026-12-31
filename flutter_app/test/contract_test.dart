@@ -18,6 +18,7 @@ void main() {
     'catalog': CatalogItem.fromJson,
     'changes': ChangeRequest.fromJson,
     'availability': Availability.fromJson,
+    'jobs': Job.fromJson,
     'config': AppConfig.fromJson,
   };
 

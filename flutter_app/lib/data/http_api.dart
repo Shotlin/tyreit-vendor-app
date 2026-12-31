@@ -168,10 +168,11 @@ class HttpApi implements PartnerApi {
       _json('GET', '/v1/tickets'),
       _json('GET', '/v1/partner/change-requests'),
       _json('GET', '/v1/partner/availability'),
+      _json('GET', '/v1/partner/jobs'),
       _json('GET', '/v1/config', auth: false),
     ]);
     final orders = all[0] as List<PartnerOrder>, stock = all[1] as List<StockItem>, settlements = all[3] as List<Settlement>;
-    final events = all[2] as Map<String, Object?>, tickets = all[4] as Map<String, Object?>, changes = all[5] as Map<String, Object?>, availability = all[6] as Map<String, Object?>, config = all[7] as Map<String, Object?>;
+    final events = all[2] as Map<String, Object?>, tickets = all[4] as Map<String, Object?>, changes = all[5] as Map<String, Object?>, availability = all[6] as Map<String, Object?>, jobs = all[7] as Map<String, Object?>, config = all[8] as Map<String, Object?>;
     return Snapshot(
         partner: partner,
         personName: _name ?? '',
@@ -183,6 +184,7 @@ class HttpApi implements PartnerApi {
         tickets: jsonList(tickets['items'], Ticket.fromJson),
         changes: jsonList(changes['items'], ChangeRequest.fromJson),
         availability: Availability.fromJson(availability),
+        jobs: jsonList(jobs['items'], Job.fromJson),
         config: AppConfig.fromJson(config));
   }
 
@@ -259,6 +261,10 @@ class HttpApi implements PartnerApi {
 
   @override
   Future<void> openTicket(String topic, String message, {String? orderId}) => _send('POST', '/v1/tickets', json: {'topic': topic, 'message': message, 'orderId': ?orderId});
+
+  @override
+  Future<void> updateJob(String jobId, {JobStatus? status, bool? fitmentVerified, String? refusedFitmentReason, String? otp}) =>
+      _send('PATCH', '/v1/partner/jobs/$jobId', json: {'status': ?status?.wire, 'fitmentVerified': ?fitmentVerified, 'refusedFitmentReason': ?refusedFitmentReason, 'otp': ?otp});
 
   @override
   Future<void> pause(DateTime? until) => _send('PUT', '/v1/partner/availability/pause', json: {'until': until?.toUtc().toIso8601String()});

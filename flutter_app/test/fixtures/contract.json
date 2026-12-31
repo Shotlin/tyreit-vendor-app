@@ -426,6 +426,88 @@
    ]
   }
  ],
+ "jobs": [
+  {
+   "items": [
+    {
+     "id": "text",
+     "kind": "order",
+     "orderNumber": "text",
+     "partId": "text",
+     "service": "partner",
+     "date": "2027-01-04",
+     "slot": "text",
+     "status": "scheduled",
+     "customerName": "text",
+     "customerPhone": "text",
+     "vehicle": "text",
+     "tyres": [
+      {
+       "name": "text",
+       "size": "text",
+       "qty": 7,
+       "type": "tyre",
+       "yours": true,
+       "state": "to_prepare"
+      }
+     ],
+     "work": [
+      {
+       "name": "text",
+       "qty": 7,
+       "approval": "included"
+      }
+     ],
+     "odometerKm": 7,
+     "notes": "text",
+     "refusedFitmentReason": "text",
+     "fitmentVerified": true,
+     "next": "accept_order",
+     "needsCustomerCode": true
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "id": "text",
+     "kind": "order",
+     "orderNumber": null,
+     "partId": null,
+     "service": null,
+     "date": "2027-01-04",
+     "slot": "text",
+     "status": "scheduled",
+     "customerName": null,
+     "customerPhone": null,
+     "vehicle": null,
+     "tyres": [
+      {
+       "name": "text",
+       "size": "text",
+       "qty": 7,
+       "type": "tyre",
+       "yours": true,
+       "state": "to_prepare"
+      }
+     ],
+     "work": [
+      {
+       "name": "text",
+       "qty": 7,
+       "approval": "included"
+      }
+     ],
+     "odometerKm": null,
+     "notes": null,
+     "refusedFitmentReason": null,
+     "fitmentVerified": true,
+     "next": null,
+     "needsCustomerCode": true
+    }
+   ]
+  }
+ ],
  "config": [
   {
    "currency": "text",

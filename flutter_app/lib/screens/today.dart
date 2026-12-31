@@ -8,6 +8,7 @@ import '../ui/theme.dart';
 import 'common.dart';
 import 'flows.dart';
 import 'hours.dart';
+import 'jobs.dart';
 
 /// Today's jobs, the most urgent first. Each card has one button.
 class Today extends StatelessWidget {
@@ -25,15 +26,17 @@ class Today extends StatelessWidget {
       builder: (context, _) {
         if (store.data == null) return const Loading();
         final jobs = store.orders.where((o) => nextStep(o) != null).toList()..sort((a, b) => _urgency(a) != _urgency(b) ? _urgency(a) - _urgency(b) : a.due.compareTo(b.due));
+        final fittings = jobsNow(), later = jobsLater();
+        final count = jobs.length + fittings.length;
         final stale = store.stock.where((s) => s.stale).length;
         final coming = store.data!.settlements.where((s) => s.coming).fold(0, (a, s) => a + s.amountPaise);
         return Screen(children: [
-          Head(jobs.isEmpty ? t('No work waiting') : jobs.length == 1 ? t('1 thing to do') : t('{n} things to do', {'n': jobs.length}), sub: jobs.isEmpty ? null : t('Start from the top.')),
+          Head(count == 0 ? t('No work waiting') : count == 1 ? t('1 thing to do') : t('{n} things to do', {'n': count}), sub: count == 0 ? null : t('Start from the top.')),
           const ShopStatus(),
           gap,
           if (store.refused.isNotEmpty) ...[const RefusedNotice(), gap],
           if (!store.sawGuide && jobs.isEmpty) ...[const _Guide(), gap],
-          if (jobs.isEmpty)
+          if (count == 0)
             Box(child: Column(children: [
               ExcludeSemantics(child: Image.asset('assets/img/fitter-thumb.webp', height: 170, errorBuilder: (_, _, _) => const SizedBox(height: 40))),
               const SizedBox(height: 8),
@@ -42,6 +45,14 @@ class Today extends StatelessWidget {
             ])),
           // The most urgent job stays on top; the how-to comes right after it.
           for (final (i, o) in jobs.indexed) ...[JobCard(o, first: i == 0), gap, if (i == 0 && !store.sawGuide) ...[const _Guide(), gap]],
+          for (final j in fittings) ...[FittingCard(j), gap],
+          if (later.isNotEmpty) ...[
+            Box(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t('Coming for fitting'), style: ts(19, w: 750, c: C.maroon)),
+              for (final j in later.take(5)) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${slotText(j)} · ${j.vehicle ?? j.customerName ?? ''}', style: ts(17, c: C.maroon))),
+            ])),
+            gap,
+          ],
           if (stale > 0) ...[
             Box(color: C.blush, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(stale == 1 ? t('Check 1 tyre in your stock') : t('Check {n} tyres in your stock', {'n': stale}), style: ts(20, w: 750, c: C.maroon)),

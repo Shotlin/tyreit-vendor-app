@@ -41,6 +41,7 @@ class MockApi implements PartnerApi {
         events: const [],
         settlements: sampleSettlements(t),
         availability: sampleAvailability,
+        jobs: sampleJobs(t),
         tickets: const []);
     _codes = {...sampleCodes};
     _next = 2042;
@@ -331,6 +332,27 @@ class MockApi implements PartnerApi {
 
   @override
   Future<void> openTicket(String topic, String message, {String? orderId}) => _do(() => _ticket(topic, message));
+
+  @override
+  Future<void> updateJob(String jobId, {JobStatus? status, bool? fitmentVerified, String? refusedFitmentReason, String? otp}) => _do(() {
+        final job = _data.jobs.firstWhere((j) => j.id == jobId, orElse: () => throw const ApiException(ApiCode.notFound));
+        var next = job;
+        if (status == JobStatus.checkedIn) {
+          _require(job.next == JobNext.checkIn);
+          next = job.copy(status: status, next: JobNext.start);
+        } else if (status == JobStatus.inProgress) {
+          _require(job.next == JobNext.start);
+          next = job.copy(status: status, next: JobNext.checkFitment);
+        } else if (fitmentVerified == true) {
+          _require(job.next == JobNext.checkFitment);
+          next = job.copy(fitmentVerified: true, next: JobNext.finish);
+        } else if (status == JobStatus.completed) {
+          _require(job.next == JobNext.finish);
+          _require(!job.needsCustomerCode || otp == sampleJobCode, ApiCode.otpInvalid);
+          next = job.copy(status: status, next: JobNext.none);
+        }
+        _data = _data.copy(jobs: [for (final j in _data.jobs) j.id == jobId ? next : j]);
+      });
 
   @override
   Future<void> pause(DateTime? until) => _do(() => _shop(pausedUntil: until));

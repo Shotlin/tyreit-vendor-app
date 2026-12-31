@@ -43,7 +43,7 @@ def sample(s, nulls):
 
 paths = {
     'me': '/v1/partner/me', 'stock': '/v1/partner/stock', 'orders': '/v1/partner/orders', 'events': '/v1/partner/events',
-    'settlements': '/v1/partner/settlements', 'tickets': '/v1/tickets', 'catalog': '/v1/partner/catalog', 'changes': '/v1/partner/change-requests', 'availability': '/v1/partner/availability', 'config': '/v1/config',
+    'settlements': '/v1/partner/settlements', 'tickets': '/v1/tickets', 'catalog': '/v1/partner/catalog', 'changes': '/v1/partner/change-requests', 'availability': '/v1/partner/availability', 'jobs': '/v1/partner/jobs', 'config': '/v1/config',
 }
 out = {}
 for name, path in paths.items():
