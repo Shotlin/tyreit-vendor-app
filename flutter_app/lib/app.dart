@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'core/alert.dart';
 import 'core/i18n.dart';
+import 'core/phone.dart';
 import 'core/store.dart';
+import 'core/version.dart';
+import 'screens/common.dart';
 import 'screens/add.dart';
 import 'screens/alert.dart';
 import 'screens/money.dart';
@@ -148,7 +151,11 @@ class _PartnerAppState extends State<PartnerApp> {
   void initState() {
     super.initState();
     store.addListener(_ring);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _ring());
+    phone.listen(_news);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _ring();
+      _openTapped();
+    });
   }
 
   @override
@@ -156,6 +163,19 @@ class _PartnerAppState extends State<PartnerApp> {
     store.removeListener(_ring);
     Alarm.stop();
     super.dispose();
+  }
+
+  /// A message arrived or an alert was tapped.
+  Future<void> _news() async {
+    await store.refresh();
+    await _openTapped();
+  }
+
+  Future<void> _openTapped() async {
+    final part = await phone.call<String>('opened');
+    if (part == null || !store.signedIn) return;
+    if (store.data == null) await store.refresh();
+    if (store.order(part) != null) router.go('/order/$part');
   }
 
   /// Rings while an order waits for an answer.
@@ -185,6 +205,36 @@ class _PartnerAppState extends State<PartnerApp> {
                   KeyedSubtree(key: ValueKey(lang), child: ExcludeSemantics(excluding: a != null, child: ExcludeFocus(excluding: a != null, child: child!))),
                   if (a != null) Positioned.fill(child: Overlay.wrap(key: ValueKey(a.key), child: OrderAlert(a, open: (id) => router.go('/order/$id')))),
                   const Positioned.fill(child: Notice()),
+                  // A website is always the newest; an installed app can fall behind.
+                  if (phone.android && tooOld(appVersion, store.data?.config.minVersion ?? '')) const Positioned.fill(child: UpdateNeeded()),
                 ]));
           }));
+}
+
+/// This version is too old for the server: the only thing left to do is update.
+class UpdateNeeded extends StatelessWidget {
+  const UpdateNeeded({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final config = store.data?.config;
+    return Material(
+        color: C.butter,
+        child: SafeArea(
+            child: Center(
+                child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      const Icon(Icons.system_update, size: 72, color: C.maroon),
+                      gap,
+                      Text(t('Please update the app'), textAlign: TextAlign.center, style: ts(26, w: 800, c: C.maroon)),
+                      gap,
+                      Text(t('This version is too old to take orders.'), textAlign: TextAlign.center, style: ts(18, c: C.mute)),
+                      gap,
+                      if (config?.updateUrl != null) Btn(t('Update now'), icon: Icons.download, onTap: () => openUrl(context, config!.updateUrl!)),
+                      if (config != null && config.supportPhone.isNotEmpty) ...[
+                        gap,
+                        Btn(t('Call Tyre It'), kind: Kind.white, icon: Icons.call, onTap: () => openUrl(context, 'tel:${config.supportPhone}')),
+                      ],
+                    ])))));
+  }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'app.dart';
+import 'core/crashes.dart';
 import 'core/store.dart';
 import 'data/api.dart';
 import 'data/http_api.dart';
@@ -16,6 +17,8 @@ bool safeServer(String url) {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Faults go to Crashlytics when the build carries the owner's Firebase file.
+  if (kReleaseMode) reportCrashes();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.dark, systemNavigationBarColor: Colors.white, systemNavigationBarIconBrightness: Brightness.dark));
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   GoRouter.optionURLReflectsImperativeAPIs = true;
@@ -38,8 +41,12 @@ Future<void> main() async {
   await store.load();
   store.watch();
   // Back in front: look for news at once.
-  AppLifecycleListener(onResume: store.refresh);
+  AppLifecycleListener(onResume: () {
+    store.refresh();
+    store.linkPhone();
+  });
   // ?sem=1 switches on the accessibility tree for the browser walkthrough.
   if (kIsWeb && Uri.base.queryParameters['sem'] == '1') SemanticsBinding.instance.ensureSemantics();
   runApp(const PartnerApp());
+  store.linkPhone();
 }

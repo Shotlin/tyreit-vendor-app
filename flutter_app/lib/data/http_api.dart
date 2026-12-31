@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/version.dart';
 import 'api.dart';
 import 'models.dart';
 
@@ -190,7 +191,14 @@ class HttpApi implements PartnerApi {
 
   /// [last] with the changes in; the very same object when nothing changed.
   Future<Snapshot> _merge(Snapshot last, Map<String, Object?> news) async {
-    final availability = Availability.fromJson((news['availability'] as Map).cast());
+    // Sent only when the dealer changed it. Opening and closing by the clock
+    // changes nothing on the server, so it is asked when that time comes.
+    final sent = news['availability'] as Map?;
+    final availability = sent != null
+        ? Availability.fromJson(sent.cast())
+        : _turned(last.availability)
+            ? Availability.fromJson(await _json('GET', '/v1/partner/availability'))
+            : last.availability;
     final money = news['moneyChanged'] == true, asked = news['changeRequestsChanged'] == true;
     final settlements = money ? await _pages('/v1/partner/settlements', Settlement.fromJson) : null;
     final changes = asked ? jsonList((await _json('GET', '/v1/partner/change-requests'))['items'], ChangeRequest.fromJson) : null;
@@ -209,6 +217,17 @@ class HttpApi implements PartnerApi {
         availability: availability,
         settlements: settlements,
         changes: changes);
+  }
+
+  /// Whether the shop has opened or shut by the clock since [a] was read. Hours
+  /// are India time.
+  static bool _turned(Availability a) {
+    final now = DateTime.now();
+    if (!a.openNow) return a.nextOpenAt != null && !now.isBefore(a.nextOpenAt!);
+    final there = now.toUtc().add(const Duration(hours: 5, minutes: 30));
+    final today = a.week.where((d) => d.day == there.weekday % 7).firstOrNull;
+    final time = '${'${there.hour}'.padLeft(2, '0')}:${'${there.minute}'.padLeft(2, '0')}';
+    return today != null && (!today.open || time.compareTo(today.from) < 0 || time.compareTo(today.to) >= 0);
   }
 
   /// Replaces what is known by id and adds what is new.
@@ -326,6 +345,19 @@ class HttpApi implements PartnerApi {
   Future<void> openTicket(String topic, String message, {String? orderId}) async {
     await _send('POST', '/v1/tickets', json: {'topic': topic, 'message': message, 'orderId': ?orderId});
     _stale();
+  }
+
+  @override
+  Future<String> registerDevice(String token, {String? model}) async =>
+      '${(await _json('POST', '/v1/partner/devices', json: {'token': token, 'platform': 'android', 'appVersion': appVersion, 'model': ?model}))['delivery']}';
+
+  @override
+  Future<void> removeDevice(String token) => _send('POST', '/v1/partner/devices/remove', json: {'token': token});
+
+  @override
+  Future<bool> testPush() async {
+    final said = await _json('POST', '/v1/partner/devices/test');
+    return said['delivery'] == 'live' && (said['sent'] as num? ?? 0) > 0;
   }
 
   @override

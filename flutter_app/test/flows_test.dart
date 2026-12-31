@@ -5,6 +5,7 @@ import 'package:partner/app.dart';
 import 'package:partner/core/alert.dart';
 import 'package:partner/core/csv.dart';
 import 'package:partner/core/i18n.dart';
+import 'package:partner/core/phone.dart';
 import 'package:partner/core/store.dart';
 import 'package:partner/data/api.dart';
 import 'package:partner/data/mock_api.dart';
@@ -103,7 +104,58 @@ void main() {
 
   for (final language in ['en', 'hi']) {
     for (final language in ['en', 'hi']) {
-    testWidgets('a shop with 2000 tyres opens its stock and counts one', (tester) async {
+    /// Answers as an Android phone that still blocks the ring.
+  List<String> asPhone(WidgetTester tester, {bool allowed = false}) {
+    final asked = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(Phone.channel, (call) async {
+      asked.add(call.method == 'open' ? 'open ${call.arguments}' : call.method);
+      return call.method == 'status' ? {'brand': 'Xiaomi', 'model': 'Xiaomi 12', 'notifications': allowed, 'fullScreen': true, 'battery': allowed, 'volume': true, 'push': false} : null;
+    });
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(Phone.channel, null);
+      phone.status.value = null;
+    });
+    return asked;
+  }
+
+  for (final language in ['en', 'hi']) {
+    testWidgets('an app older than the server allows asks for an update and nothing else', (tester) async {
+    await start(tester);
+    await later(tester);
+    store.data = Snapshot.fromJson(store.data!.toJson()..['config'] = {'vendorApp': {'minVersion': '9.0.0', 'updateUrl': 'https://example.com/app.apk'}});
+    store.setLanguage('en');
+    await tester.pumpAndSettle();
+    expect(find.text('Please update the app'), findsOneWidget);
+    expect(button('Update now'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('a phone that would stay quiet says so and leads to the fix ($language)', (tester) async {
+      final asked = asPhone(tester);
+      await start(tester, language: language);
+      await store.linkPhone();
+      await later(tester);
+      expect(asked, containsAll(['words', 'status', 'token']));
+      await tap(tester, button(t('Fix it now')));
+      await tap(tester, button(t('Allow')));
+      // This maker's extra switch is named further down the page.
+      await tester.scrollUntilVisible(find.text(t('Turn on Autostart for Tyre It Partner. In Battery saver choose No restrictions.')), 200, scrollable: find.byType(Scrollable).first);
+      await tap(tester, button(t('Try it: ring in 8 seconds')));
+      expect(asked, containsAll(['ask', 'soon']));
+      await finish(tester);
+    });
+  }
+
+  testWidgets('a phone that is ready shows no warning', (tester) async {
+    asPhone(tester, allowed: true);
+    await start(tester);
+    await store.linkPhone();
+    await later(tester);
+    expect(find.text('Orders may not ring on this phone'), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('a shop with 2000 tyres opens its stock and counts one', (tester) async {
     await start(tester);
     await later(tester);
     final one = store.stock.first;

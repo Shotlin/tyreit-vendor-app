@@ -9,6 +9,7 @@ import 'common.dart';
 import 'flows.dart';
 import 'hours.dart';
 import 'jobs.dart';
+import 'ring.dart';
 
 /// Today's jobs, the most urgent first. Each card has one button.
 class Today extends StatelessWidget {
@@ -34,6 +35,7 @@ class Today extends StatelessWidget {
           Head(count == 0 ? t('No work waiting') : count == 1 ? t('1 thing to do') : t('{n} things to do', {'n': count}), sub: count == 0 ? null : t('Start from the top.')),
           const ShopStatus(),
           gap,
+          const RingWarning(),
           if (store.refused.isNotEmpty) ...[const RefusedNotice(), gap],
           if (!store.sawGuide && jobs.isEmpty) ...[const _Guide(), gap],
           if (count == 0)

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'phone.dart';
 
 /// The loud ring for a new order. It repeats until someone answers or silences it.
 class Alarm {
@@ -37,6 +38,8 @@ class Alarm {
 
   static Future<void> _play({required bool loop}) async {
     if (mute) return;
+    // The phone's own notification is already sounding this order.
+    if (loop && (await phone.call<bool>('ringing') == true || !ringing)) return;
     try {
       final p = _player ??= AudioPlayer(playerId: 'order');
       await p.stop();

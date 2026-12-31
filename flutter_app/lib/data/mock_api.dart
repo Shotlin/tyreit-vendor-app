@@ -337,6 +337,15 @@ class MockApi implements PartnerApi {
   Future<void> openTicket(String topic, String message, {String? orderId}) => _do(() => _ticket(topic, message));
 
   @override
+  Future<String> registerDevice(String token, {String? model}) async => 'off';
+
+  @override
+  Future<void> removeDevice(String token) async {}
+
+  @override
+  Future<bool> testPush() async => false;
+
+  @override
   Future<void> updateJob(String jobId, {JobStatus? status, bool? fitmentVerified, String? refusedFitmentReason, String? otp}) => _do(() {
         final job = _data.jobs.firstWhere((j) => j.id == jobId, orElse: () => throw const ApiException(ApiCode.notFound));
         var next = job;

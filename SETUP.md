@@ -50,17 +50,35 @@ flutter build appbundle --release --dart-define-from-file=config/production.json
 Or an APK to hand to a dealer directly:
 
 ```powershell
-flutter build apk --release --dart-define-from-file=config/production.json
+flutter build apk --release --target-platform android-arm,android-arm64 --dart-define-from-file=config/production.json
 ```
 
-## 3. Ringing when the app is closed (Firebase)
+## 3. Ringing when the app is closed, and crash reports (Firebase)
 
-**Not built yet.** Today the app rings only while it is open. When it is built you will need to:
+The app is ready for this. **Until you do these steps it rings only while it is open**, and no crash
+is reported. Firebase's messaging and Crashlytics are free.
 
-1. Make a free project at <https://console.firebase.google.com>.
+1. Make a project at <https://console.firebase.google.com>.
 2. Add an Android app with the package name `com.tyreit.partner` and download `google-services.json`.
-3. Put that file in `flutter_app/android/app/`. Do not add it to git.
-4. Make a service account key for the server. The backend's setup notes will say where it goes.
+3. Put that file in `flutter_app/android/app/`. Git ignores it. Keep it that way.
+4. In the console, open **Crashlytics** once and switch it on.
+5. For the server: Project settings, **Service accounts**, generate a new private key. Keep that file
+   outside every project folder, and give the server `PUSH_PROVIDER=fcm` and
+   `FIREBASE_SERVICE_ACCOUNT_FILE=<its full path>`. Never put it in the app or in git.
+6. Build the APK again (step 2) and install it.
+
+Then check it on a real phone, with the app signed in to your server:
+
+1. Profile, **Make orders ring**. Nothing should show a red cross.
+2. Lock the phone and press **Test from Tyre It**, or place a test order. The screen should light up
+   and ring within a few seconds.
+
+The server's sending to Google has only been tried against a pretend sender, so treat this first
+check as a test of the server as well.
+
+What leaves the phone with a crash report: the kind of error and the lines of code it happened in,
+with the phone's model and Android version. No order or customer details. Say so in the Play Store
+data safety form (crash logs and device identifiers for messaging).
 
 ## 4. Play Store
 

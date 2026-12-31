@@ -58,6 +58,18 @@ flutter {
     source = "../.."
 }
 
+dependencies {
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
+    implementation("com.google.firebase:firebase-crashlytics:21.1.1")
+}
+
+// The owner's Firebase file stays outside git. Without it the app builds and runs,
+// but nothing can ring a closed app and no crash is reported: ../../SETUP.md.
+if (file("google-services.json").isFile) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+}
+
 // A store bundle must carry the real key: without it, stop before any work is done.
 if (!keyFile.isFile) {
     gradle.taskGraph.whenReady {

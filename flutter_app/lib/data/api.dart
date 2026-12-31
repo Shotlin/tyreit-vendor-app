@@ -59,6 +59,13 @@ abstract class PartnerApi {
   Future<void> addOffer({required String productId, required int netPricePaise, required int onHand, String? retreader, String? inspectionNote});
 
   Future<void> openTicket(String topic, String message, {String? orderId});
+  /// Says where to ring. Answers live, simulated or off.
+  Future<String> registerDevice(String token, {String? model});
+  Future<void> removeDevice(String token);
+
+  /// Asks the server to ring this account's phones; true if it really sent.
+  Future<bool> testPush();
+
   /// Moves a booking on. Finishing needs the customer's code when the job says so.
   Future<void> updateJob(String jobId, {JobStatus? status, bool? fitmentVerified, String? refusedFitmentReason, String? otp});
 

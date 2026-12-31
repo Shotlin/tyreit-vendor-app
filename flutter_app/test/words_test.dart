@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:partner/core/version.dart';
 import 'package:partner/data/hi.dart';
 
 /// Every string the app shows has Hindi, with the same placeholders.
@@ -21,5 +22,18 @@ void main() {
     for (final e in hi.entries) {
       expect(slot.allMatches(e.value).map((m) => m[0]).toSet(), slot.allMatches(e.key).map((m) => m[0]).toSet(), reason: e.key);
     }
+  });
+
+  test('the app knows its own version', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(pubspec, contains('version: $appVersion+'));
+  });
+
+  test('versions are compared number by number', () {
+    expect(tooOld('2.0.0', '2.0.0'), isFalse);
+    expect(tooOld('2.0.0', '2.0.1'), isTrue);
+    expect(tooOld('2.9.0', '2.10.0'), isTrue);
+    expect(tooOld('3.0.0', '2.10.0'), isFalse);
+    expect(tooOld('2.0.0', ''), isFalse);
   });
 }

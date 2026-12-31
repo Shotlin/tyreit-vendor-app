@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'alert_words.dart';
+import 'phone.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/api.dart';
@@ -57,6 +59,12 @@ class Store extends ChangeNotifier {
   Timer? _poll;
   bool _gone = false;
 
+  /// Keep the screen on while the app is open, for a phone at the counter.
+  bool awake = false;
+
+  /// This phone's address for alerts, once the server has it.
+  String? _device;
+
   /// What the server last said and what is on screen, to leave both alone when
   /// there is no news.
   Snapshot? _heard, _shown;
@@ -71,6 +79,7 @@ class Store extends ChangeNotifier {
         chosenLanguage = j['chosen'] as bool;
         sawGuide = j['guide'] as bool;
         sound = j['sound'] as bool;
+        awake = j['awake'] as bool? ?? false;
         queue = [for (final q in j['queue'] as List) (q as Map).cast<String, Object?>()];
         queueOwner = j['owner'] as String?;
         refused = [for (final r in j['refused'] as List? ?? const []) (r as Map).cast<String, Object?>()];
@@ -81,7 +90,7 @@ class Store extends ChangeNotifier {
   }
 
   Future<void> save() async => (await SharedPreferences.getInstance())
-      .setString(_k, jsonEncode({'lang': lang, 'in': signedIn, 'chosen': chosenLanguage, 'guide': sawGuide, 'sound': sound, 'queue': queue, 'owner': queueOwner, 'refused': refused, 'data': data?.toJson()}));
+      .setString(_k, jsonEncode({'lang': lang, 'in': signedIn, 'chosen': chosenLanguage, 'guide': sawGuide, 'sound': sound, 'awake': awake, 'queue': queue, 'owner': queueOwner, 'refused': refused, 'data': data?.toJson()}));
 
   void _changed() {
     save();
@@ -163,6 +172,7 @@ class Store extends ChangeNotifier {
     lang = l;
     chosenLanguage = true;
     _changed();
+    phone.call('words', alertWords());
   }
 
   void seenGuide() {
@@ -189,12 +199,46 @@ class Store extends ChangeNotifier {
     await api.verifyCode(requestId, code, lang: lang);
     signedIn = true;
     await refresh();
+    linkPhone();
+  }
+
+  /// Gives the phone its words, reads what it allows, and tells the server where to ring.
+  Future<void> linkPhone() async {
+    if (!phone.android) return;
+    await phone.call('words', alertWords());
+    await phone.call('awake', awake);
+    await phone.check();
+    if (!signedIn) return;
+    final token = await phone.call<String>('token');
+    if (token == null) return;
+    try {
+      phone.delivery.value = await api.registerDevice(token, model: phone.status.value?.model);
+      _device = token;
+    } on ApiException {
+      // Tried again when the app next comes to the front.
+    }
+  }
+
+  void keepAwake(bool on) {
+    awake = on;
+    phone.call('awake', on);
+    _changed();
   }
 
   /// [expired] is the server ending the session: changes not yet sent are kept
   /// for the next sign-in of the same shop.
   void signOut({bool expired = false}) {
-    if (signedIn) api.logout();
+    if (signedIn) {
+      final device = _device;
+      if (device == null || expired) {
+        api.logout();
+      } else {
+        // While the session still works, so this phone stops ringing for the shop.
+        api.removeDevice(device).catchError((Object _) {}).whenComplete(api.logout);
+      }
+      _device = null;
+      phone.call('forget');
+    }
     signedIn = false;
     data = null;
     if (!expired) {

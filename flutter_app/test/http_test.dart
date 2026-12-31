@@ -124,12 +124,13 @@ void main() {
     final first = await api.fetch();
     expect(api.pollEvery, const Duration(seconds: 30));
 
-    news = {'cursor': 'c2', 'changed': false, 'full': false, 'availability': open, 'nextPollSeconds': 45};
+    // As the server sends it when there is nothing: no availability at all.
+    news = {'cursor': 'c2', 'changed': false, 'full': false, 'availability': null, 'counts': null, 'orders': <Object>[], 'moneyChanged': false, 'changeRequestsChanged': false, 'nextPollSeconds': 45};
     asked.clear();
     expect(await api.fetch(), same(first));
     expect(asked, ['sync?since']);
 
-    news = {'cursor': 'c3', 'changed': true, 'full': false, 'availability': open, 'orders': [order('1', 'accepted'), order('3', 'placed')], 'removedOrderIds': ['2'], 'stock': <Object>[], 'jobs': <Object>[], 'events': <Object>[]};
+    news = {'cursor': 'c3', 'changed': true, 'full': false, 'availability': null, 'orders': [order('1', 'accepted'), order('3', 'placed')], 'removedOrderIds': ['2'], 'stock': <Object>[], 'jobs': <Object>[], 'events': <Object>[]};
     final next = await api.fetch();
     expect([for (final o in next.orders) '${o.id} ${o.status.name}'], ['3 placed', '1 accepted']);
     expect(asked, ['sync?since', 'sync?since']);

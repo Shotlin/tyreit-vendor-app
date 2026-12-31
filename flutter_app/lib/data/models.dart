@@ -540,9 +540,24 @@ class Ticket {
 /// The parts of `GET /v1/config` the partner app shows.
 class AppConfig {
   final String supportPhone, whatsappNumber;
-  const AppConfig({this.supportPhone = '', this.whatsappNumber = ''});
-  Map<String, Object?> toJson() => {'supportPhone': supportPhone, 'whatsappNumber': whatsappNumber};
-  static AppConfig fromJson(Map<String, Object?> j) => AppConfig(supportPhone: j['supportPhone'] as String? ?? '', whatsappNumber: j['whatsappNumber'] as String? ?? '');
+
+  /// The oldest version of this app the server still serves, and where the newer one is.
+  final String minVersion;
+  final String? updateUrl;
+  const AppConfig({this.supportPhone = '', this.whatsappNumber = '', this.minVersion = '', this.updateUrl});
+  Map<String, Object?> toJson() => {
+        'supportPhone': supportPhone,
+        'whatsappNumber': whatsappNumber,
+        'vendorApp': {'minVersion': minVersion, 'updateUrl': updateUrl}
+      };
+  static AppConfig fromJson(Map<String, Object?> j) {
+    final app = j['vendorApp'] as Map? ?? const {};
+    return AppConfig(
+        supportPhone: j['supportPhone'] as String? ?? '',
+        whatsappNumber: j['whatsappNumber'] as String? ?? '',
+        minVersion: app['minVersion'] as String? ?? '',
+        updateUrl: app['updateUrl'] as String?);
+  }
 }
 
 enum ChangeType implements Wire {
