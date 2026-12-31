@@ -11,6 +11,7 @@ import 'package:partner/data/mock_api.dart';
 import 'package:partner/data/models.dart';
 import 'package:partner/data/sample.dart';
 import 'package:partner/screens/flows.dart';
+import 'package:partner/screens/hours.dart';
 import 'package:partner/screens/stock.dart';
 import 'package:partner/ui/kit.dart';
 import 'package:partner/ui/logo.dart';
@@ -101,7 +102,43 @@ void main() {
   });
 
   for (final language in ['en', 'hi']) {
-    testWidgets('a change that was not saved is shown until read, and fits ($language)', (tester) async {
+    testWidgets('closing for an hour and opening again', (tester) async {
+    await start(tester);
+    await later(tester);
+    expect(find.text('Shop is open'), findsOneWidget);
+    await tap(tester, find.widgetWithText(FilledButton, 'Close'));
+    await tap(tester, button('For 1 hour'));
+    expect(find.text('Shop is closed'), findsOneWidget);
+    expect(find.textContaining('Opens again'), findsOneWidget);
+    await tap(tester, find.widgetWithText(FilledButton, 'Open now'));
+    expect(store.data!.availability.openNow, isTrue);
+    await finish(tester);
+  });
+
+  for (final language in ['en', 'hi']) {
+    testWidgets('the hours page saves a day off and a holiday, and fits ($language)', (tester) async {
+      await start(tester, language: language);
+      await later(tester);
+      await go(tester, '/profile');
+      await tap(tester, button(t('Shop hours and holidays')));
+      await tap(tester, find.byType(SwitchListTile));
+      await tap(tester, button(t('Save hours')));
+      expect(store.data!.availability.week.firstWhere((d) => d.day == 1).open, isFalse);
+      // "now" in these tests is a Monday, so the shop is closed at once.
+      expect(store.data!.availability.reason, ShopState.closedDay);
+      await tap(tester, button(t('Add a holiday')));
+      await tap(tester, find.text('OK'));
+      expect(store.data!.availability.holidays.single.date, '2027-01-04');
+      await finish(tester);
+    });
+  }
+
+  test('closed for today ends at midnight in India', () {
+    expect(endOfToday(DateTime.utc(2027, 1, 4, 12)).toUtc(), DateTime.utc(2027, 1, 4, 18, 30));
+    expect(endOfToday(DateTime.utc(2027, 1, 4, 19)).toUtc(), DateTime.utc(2027, 1, 5, 18, 30));
+  });
+
+  testWidgets('a change that was not saved is shown until read, and fits ($language)', (tester) async {
       await start(tester, language: language);
       await later(tester);
       store.refused = [{'tyre': 'CEAT Milaze X3 185/65 R15'}, {'lost': 2}];

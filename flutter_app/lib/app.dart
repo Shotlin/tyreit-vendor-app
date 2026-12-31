@@ -177,7 +177,8 @@ class _PartnerAppState extends State<PartnerApp> {
           builder: (context, _) {
             final a = store.signedIn ? store.alerting : null;
             return MediaQuery.withClampedTextScaling(
-                minScaleFactor: 1,
+                // Just under 1: Flutter's date and time pickers cannot take a floor equal to their own ceiling.
+                minScaleFactor: .99,
                 maxScaleFactor: 1.3,
                 // Pages rebuild when the language changes.
                 child: Stack(children: [

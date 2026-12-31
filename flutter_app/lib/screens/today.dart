@@ -7,6 +7,7 @@ import '../ui/kit.dart';
 import '../ui/theme.dart';
 import 'common.dart';
 import 'flows.dart';
+import 'hours.dart';
 
 /// Today's jobs, the most urgent first. Each card has one button.
 class Today extends StatelessWidget {
@@ -28,6 +29,8 @@ class Today extends StatelessWidget {
         final coming = store.data!.settlements.where((s) => s.coming).fold(0, (a, s) => a + s.amountPaise);
         return Screen(children: [
           Head(jobs.isEmpty ? t('No work waiting') : jobs.length == 1 ? t('1 thing to do') : t('{n} things to do', {'n': jobs.length}), sub: jobs.isEmpty ? null : t('Start from the top.')),
+          const ShopStatus(),
+          gap,
           if (store.refused.isNotEmpty) ...[const RefusedNotice(), gap],
           if (!store.sawGuide && jobs.isEmpty) ...[const _Guide(), gap],
           if (jobs.isEmpty)
@@ -61,7 +64,9 @@ class Today extends StatelessWidget {
 class Loading extends StatelessWidget {
   const Loading({super.key});
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) => ListenableBuilder(listenable: store, builder: (context, _) => _wait());
+
+  Widget _wait() => Center(
       child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [

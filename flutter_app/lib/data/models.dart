@@ -638,3 +638,68 @@ class ChangeRequest {
         received: j['received'] == null ? null : wire(ReturnCondition.values, _map(j['received'])['condition']));
   }
 }
+
+/// Why the shop is, or is not, taking orders right now.
+enum ShopState implements Wire {
+  open('open'),
+  paused('paused'),
+  holiday('holiday'),
+  closedDay('closed_day'),
+  outsideHours('outside_hours');
+
+  const ShopState(this.wire);
+  @override
+  final String wire;
+}
+
+/// One weekday's hours. [day] 0 is Sunday; times are 'HH:mm', India time.
+class DayHours {
+  final int day;
+  final bool open;
+  final String from, to;
+  const DayHours({required this.day, this.open = true, this.from = '09:00', this.to = '19:00'});
+
+  DayHours copy({bool? open, String? from, String? to}) => DayHours(day: day, open: open ?? this.open, from: from ?? this.from, to: to ?? this.to);
+
+  Map<String, Object?> toJson() => {'day': day, 'open': open, 'from': from, 'to': to};
+  static DayHours fromJson(Map<String, Object?> j) => DayHours(day: _int(j['day']), open: j['open'] as bool, from: j['from'] as String, to: j['to'] as String);
+}
+
+class Holiday {
+  /// 'YYYY-MM-DD'.
+  final String date;
+  final String? note;
+  const Holiday(this.date, [this.note]);
+  Map<String, Object?> toJson() => {'date': date, 'note': ?note};
+  static Holiday fromJson(Map<String, Object?> j) => Holiday(j['date'] as String, j['note'] as String?);
+}
+
+/// `ShopAvailability` in the contract.
+class Availability {
+  final bool openNow;
+  final ShopState reason;
+  final DateTime? nextOpenAt, pausedUntil;
+  final List<DayHours> week;
+  final List<Holiday> holidays;
+  const Availability({this.openNow = true, this.reason = ShopState.open, this.nextOpenAt, this.pausedUntil, this.week = const [], this.holidays = const []});
+
+  Map<String, Object?> toJson() => {
+        'openNow': openNow,
+        'reason': reason.wire,
+        'nextOpenAt': _iso(nextOpenAt),
+        'pausedUntil': _iso(pausedUntil),
+        'week': [for (final d in week) d.toJson()],
+        'holidays': [for (final h in holidays) h.toJson()],
+      };
+
+  static Availability fromJson(Map<String, Object?> j) => Availability(
+      openNow: j['openNow'] as bool,
+      reason: wire(ShopState.values, j['reason']),
+      nextOpenAt: _timeOrNull(j['nextOpenAt']),
+      pausedUntil: _timeOrNull(j['pausedUntil']),
+      week: jsonList(j['week'], DayHours.fromJson),
+      holidays: jsonList(j['holidays'], Holiday.fromJson));
+}
+
+/// 'YYYY-MM-DD', as the contract writes a day.
+String dateKey(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';

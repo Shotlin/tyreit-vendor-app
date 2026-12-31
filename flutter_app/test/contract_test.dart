@@ -17,6 +17,7 @@ void main() {
     'tickets': Ticket.fromJson,
     'catalog': CatalogItem.fromJson,
     'changes': ChangeRequest.fromJson,
+    'availability': Availability.fromJson,
     'config': AppConfig.fromJson,
   };
 

@@ -148,3 +148,5 @@ List<Settlement> sampleSettlements(DateTime now) => [
           settledAt: now.subtract(const Duration(days: 2)),
           reference: 'UTR-SAMPLE-20481'),
     ];
+
+final sampleAvailability = Availability(week: [for (var d = 0; d < 7; d++) DayHours(day: d, from: '00:00', to: '23:59')]);

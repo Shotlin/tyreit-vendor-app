@@ -384,6 +384,48 @@
    ]
   }
  ],
+ "availability": [
+  {
+   "openNow": true,
+   "reason": "open",
+   "nextOpenAt": "2027-01-04T10:00:00.000Z",
+   "pausedUntil": "2027-01-04T10:00:00.000Z",
+   "week": [
+    {
+     "day": 7,
+     "open": true,
+     "from": "text",
+     "to": "text"
+    }
+   ],
+   "holidays": [
+    {
+     "date": "2027-01-04",
+     "note": "text"
+    }
+   ]
+  },
+  {
+   "openNow": true,
+   "reason": "open",
+   "nextOpenAt": null,
+   "pausedUntil": null,
+   "week": [
+    {
+     "day": 7,
+     "open": true,
+     "from": "text",
+     "to": "text"
+    }
+   ],
+   "holidays": [
+    {
+     "date": "2027-01-04",
+     "note": null
+    }
+   ]
+  }
+ ],
  "config": [
   {
    "currency": "text",

@@ -40,6 +40,7 @@ class MockApi implements PartnerApi {
         orders: sampleOrders(t),
         events: const [],
         settlements: sampleSettlements(t),
+        availability: sampleAvailability,
         tickets: const []);
     _codes = {...sampleCodes};
     _next = 2042;
@@ -330,6 +331,36 @@ class MockApi implements PartnerApi {
 
   @override
   Future<void> openTicket(String topic, String message, {String? orderId}) => _do(() => _ticket(topic, message));
+
+  @override
+  Future<void> pause(DateTime? until) => _do(() => _shop(pausedUntil: until));
+
+  @override
+  Future<void> setWeek(List<DayHours> days) => _do(() => _shop(week: days, pausedUntil: _data.availability.pausedUntil));
+
+  @override
+  Future<void> setHolidays(List<Holiday> holidays) => _do(() => _shop(holidays: holidays, pausedUntil: _data.availability.pausedUntil));
+
+  /// Works out open or closed, as the server does.
+  void _shop({DateTime? pausedUntil, List<DayHours>? week, List<Holiday>? holidays}) {
+    final a = _data.availability;
+    final days = week ?? (a.week.isEmpty ? [for (var d = 0; d < 7; d++) DayHours(day: d)] : a.week);
+    final off = holidays ?? a.holidays;
+    final at = now();
+    final paused = pausedUntil != null && pausedUntil.isAfter(at) ? pausedUntil : null;
+    final today = days.firstWhere((d) => d.day == at.weekday % 7, orElse: () => DayHours(day: at.weekday % 7));
+    final time = '${'${at.hour}'.padLeft(2, '0')}:${'${at.minute}'.padLeft(2, '0')}';
+    final reason = paused != null
+        ? ShopState.paused
+        : off.any((h) => h.date == dateKey(at))
+            ? ShopState.holiday
+            : !today.open
+                ? ShopState.closedDay
+                : time.compareTo(today.from) < 0 || time.compareTo(today.to) >= 0
+                    ? ShopState.outsideHours
+                    : ShopState.open;
+    _data = _data.copy(availability: Availability(openNow: reason == ShopState.open, reason: reason, pausedUntil: paused, nextOpenAt: paused, week: days, holidays: off));
+  }
 
   @override
   Future<void> requestProfileChange(String message) => _do(() => _ticket('other', 'Profile change request: $message'));

@@ -28,7 +28,9 @@ const gap = SizedBox(height: 10);
 class RefusedNotice extends StatelessWidget {
   const RefusedNotice({super.key});
   @override
-  Widget build(BuildContext context) => Box(
+  Widget build(BuildContext context) => ListenableBuilder(listenable: store, builder: (context, _) => _card());
+
+  Widget _card() => Box(
       color: C.blush,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(t('A stock change was not saved'), style: ts(20, w: 750, c: C.redDeep)),

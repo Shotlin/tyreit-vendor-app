@@ -56,6 +56,14 @@ abstract class PartnerApi {
   Future<void> addOffer({required String productId, required int netPricePaise, required int onHand, String? retreader, String? inspectionNote});
 
   Future<void> openTicket(String topic, String message, {String? orderId});
+  /// Closed until [until] and open again by itself; null reopens now.
+  Future<void> pause(DateTime? until);
+
+  /// The weekly hours, all seven days.
+  Future<void> setWeek(List<DayHours> days);
+
+  /// Planned days off from today on. Replaces the list.
+  Future<void> setHolidays(List<Holiday> holidays);
   Future<void> requestProfileChange(String message);
 
   /// Payouts between two days as CSV.
@@ -137,6 +145,7 @@ class Snapshot {
   final List<Settlement> settlements;
   final List<Ticket> tickets;
   final List<ChangeRequest> changes;
+  final Availability availability;
   final AppConfig config;
   const Snapshot(
       {required this.partner,
@@ -148,9 +157,10 @@ class Snapshot {
       required this.settlements,
       required this.tickets,
       this.changes = const [],
+      this.availability = const Availability(),
       this.config = const AppConfig()});
 
-  Snapshot copy({List<StockItem>? stock, List<PartnerOrder>? orders, List<PartnerEvent>? events, List<Settlement>? settlements, List<Ticket>? tickets, List<ChangeRequest>? changes}) => Snapshot(
+  Snapshot copy({List<StockItem>? stock, List<PartnerOrder>? orders, List<PartnerEvent>? events, List<Settlement>? settlements, List<Ticket>? tickets, List<ChangeRequest>? changes, Availability? availability}) => Snapshot(
       partner: partner,
       personName: personName,
       personPhone: personPhone,
@@ -160,6 +170,7 @@ class Snapshot {
       settlements: settlements ?? this.settlements,
       tickets: tickets ?? this.tickets,
       changes: changes ?? this.changes,
+      availability: availability ?? this.availability,
       config: config);
 
   Map<String, Object?> toJson() => {
@@ -172,6 +183,7 @@ class Snapshot {
         'settlements': [for (final s in settlements) s.toJson()],
         'tickets': [for (final t in tickets) t.toJson()],
         'changes': [for (final c in changes) c.toJson()],
+        'availability': availability.toJson(),
         'config': config.toJson(),
       };
 
@@ -185,5 +197,6 @@ class Snapshot {
       settlements: jsonList(j['settlements'], Settlement.fromJson),
       tickets: jsonList(j['tickets'], Ticket.fromJson),
       changes: jsonList(j['changes'], ChangeRequest.fromJson),
+      availability: j['availability'] == null ? const Availability() : Availability.fromJson((j['availability'] as Map).cast()),
       config: AppConfig.fromJson((j['config'] as Map? ?? const {}).cast()));
 }

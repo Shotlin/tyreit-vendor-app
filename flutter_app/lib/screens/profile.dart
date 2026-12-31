@@ -9,6 +9,7 @@ import '../ui/kit.dart';
 import '../ui/theme.dart';
 import 'common.dart';
 import 'flows.dart';
+import 'hours.dart';
 import 'today.dart';
 
 class Profile extends StatelessWidget {
@@ -66,6 +67,8 @@ class Profile extends StatelessWidget {
                   _ => t('Waiting for approval'),
                 },
                 icon: Icons.verified),
+            const SizedBox(height: 8),
+            Btn(t('Shop hours and holidays'), kind: Kind.white, small: true, icon: Icons.schedule, onTap: () => hoursPage(context)),
             const SizedBox(height: 8),
             Btn(t('Ask to change these'), kind: Kind.quiet, small: true, onTap: () => ticketSheet(context, t('Change my shop details'), profile: true)),
           ])),
