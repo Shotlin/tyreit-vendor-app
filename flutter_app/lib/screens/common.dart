@@ -24,6 +24,14 @@ class Screen extends StatelessWidget {
 
 const gap = SizedBox(height: 10);
 
+/// The top of a page that covers the tabs, with the app's own back button.
+AppBar pageBar(BuildContext context, String title) => AppBar(
+    backgroundColor: C.butter,
+    surfaceTintColor: Colors.transparent,
+    foregroundColor: C.maroon,
+    leading: IconButton(tooltip: t('Back'), iconSize: 30, color: C.maroon, icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
+    title: Text(title, style: ts(22, w: 800, c: C.maroon)));
+
 /// Stock changes that did not go through. It stays until the vendor has read it.
 class RefusedNotice extends StatelessWidget {
   const RefusedNotice({super.key});

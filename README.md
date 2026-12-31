@@ -8,9 +8,11 @@ Flutter codebase, in English and Hindi.
 | Screen | Tasks |
 |---|---|
 | Ringing page | New order, stock question, change, cancellation, return. Deadline on top, one green button. |
-| Today | The next thing to do for each open order. |
+| Today | Open or closed, the next thing to do for each order, and the vehicles booked for fitting. |
 | Orders | Accept → add bill → pack and photograph → give tyres with the 4-digit code. |
 | Stock | − and + per tyre, check old counts one by one, many at once from a sheet, add a tyre. |
+| Shop hours | Close for a while, weekly hours and holidays. |
+| Make orders ring | (Android) The phone settings that decide whether an order rings, and a test. |
 | Money | What is coming, what was paid, statement, bills. |
 | Returns | Once Tyre It approves a replacement or return: take the old tyre back and say how it is. |
 | Help | Call or write to Tyre It, shop details, language, ring. |
@@ -52,6 +54,13 @@ with `node scripts/demo-orders.ts`, then run this. It changes that server’s da
 flutter test test/live_orders_test.dart --dart-define=LIVE_ORDERS=http://localhost:4400
 ```
 
+```powershell
+flutter test test/live_stage1_test.dart --dart-define=LIVE_STAGE1=http://localhost:4400
+```
+
+That one tries stock changes, the changes feed, open and closed, bookings and phone registration,
+and puts the test shop back as it was.
+
 `python test/fixtures/make.py` rebuilds the samples in `test/fixtures/contract.json` after the
 contract changes.
 
@@ -84,12 +93,11 @@ mode.
 
 ## Not ready for real use yet
 
-- The phone rings only while the app is open. Ringing when it is closed needs push notifications,
-  which needs a push service account.
+- The phone rings only while the app is open, until the owner's Firebase file is added
+  ([SETUP.md](SETUP.md)). The ring itself has not been tried on a real phone.
 - The APK in `deliver/` is signed for trying out only. For the Play Store make your own key: [SETUP.md](SETUP.md).
-- Stock is still sent as a full count, so two phones can overwrite each other. The fix needs the backend.
 - The logo and icon are the customer app’s new 3D tyre ones; the user has not reviewed them yet.
-- Not run on a real Android phone: camera, file picker, ring volume.
+- Not run on a real Android phone: camera, file picker, ring volume, the locked-screen alert.
 
 Version 2 is being built in stages (`../coordination/vendor-v2.md`); what the research changed is in
 [RESEARCH.md](RESEARCH.md).

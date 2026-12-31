@@ -95,7 +95,7 @@ class _RingPageState extends State<RingPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
       backgroundColor: C.butter,
-      appBar: AppBar(backgroundColor: C.butter, surfaceTintColor: Colors.transparent, foregroundColor: C.maroon, title: Text(t('Make orders ring'), style: ts(22, w: 800, c: C.maroon))),
+      appBar: pageBar(context, t('Make orders ring')),
       body: ListenableBuilder(
           listenable: Listenable.merge([store, phone.status, phone.delivery]),
           builder: (context, _) {

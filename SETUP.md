@@ -90,4 +90,5 @@ data safety form (crash logs and device identifiers for messaging).
 ## Still to be done before real dealers
 
 - A real server with real SMS codes, payments and file storage.
-- A test on a real Android phone: camera, choosing a PDF, and how loud the ring is.
+- A test on a real Android phone: camera, choosing a PDF, how loud the ring is, and whether an order
+  fills a locked screen. None of this has been tried.

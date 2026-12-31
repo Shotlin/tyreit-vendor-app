@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'core/alert.dart';
 import 'core/i18n.dart';
@@ -190,13 +191,15 @@ class _PartnerAppState extends State<PartnerApp> {
   Widget build(BuildContext context) => MaterialApp.router(
       title: 'Tyre It Partner',
       theme: theme(),
+      supportedLocales: const [Locale('en'), Locale('hi')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
       routerConfig: router,
       builder: (context, child) => ListenableBuilder(
           listenable: store,
           builder: (context, _) {
             final a = store.signedIn ? store.alerting : null;
-            return MediaQuery.withClampedTextScaling(
+            return Localizations.override(context: context, locale: Locale(lang), child: MediaQuery.withClampedTextScaling(
                 // Just under 1: Flutter's date and time pickers cannot take a floor equal to their own ceiling.
                 minScaleFactor: .99,
                 maxScaleFactor: 1.3,
@@ -207,7 +210,7 @@ class _PartnerAppState extends State<PartnerApp> {
                   const Positioned.fill(child: Notice()),
                   // A website is always the newest; an installed app can fall behind.
                   if (phone.android && tooOld(appVersion, store.data?.config.minVersion ?? '')) const Positioned.fill(child: UpdateNeeded()),
-                ]));
+                ])));
           }));
 }
 

@@ -26,8 +26,6 @@ const hi = <String, String>{
   'Customer has paid': 'ग्राहक ने भुगतान कर दिया',
   'Payment sent to your bank': 'पैसा आपके बैंक में भेज दिया',
   'Test ring': 'घंटी की जाँच',
-  'AM': 'सुबह',
-  'PM': 'शाम',
   'Tomorrow': 'कल',
   'Yesterday': 'बीता कल',
   'Add a tyre': 'टायर जोड़ें',

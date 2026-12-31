@@ -140,7 +140,7 @@ class _HoursState extends State<HoursPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
       backgroundColor: C.butter,
-      appBar: AppBar(backgroundColor: C.butter, surfaceTintColor: Colors.transparent, foregroundColor: C.maroon, title: Text(t('Shop hours'), style: ts(22, w: 800, c: C.maroon))),
+      appBar: pageBar(context, t('Shop hours')),
       body: ListenableBuilder(
           listenable: store,
           builder: (context, _) {

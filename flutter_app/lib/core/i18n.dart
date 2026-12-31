@@ -28,7 +28,13 @@ String rupees(int paise) {
 const _mEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const _mHi = ['जन', 'फ़र', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्टू', 'नव', 'दिस'];
 
-String clock(DateTime d) => '${(d.hour + 11) % 12 + 1}:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? t('AM') : t('PM')}';
+String clock(DateTime d) {
+  final time = '${(d.hour + 11) % 12 + 1}:${d.minute.toString().padLeft(2, '0')}';
+  if (!isHindi) return '$time ${d.hour < 12 ? 'AM' : 'PM'}';
+  // Said before the time, and by the part of the day.
+  final h = d.hour;
+  return '${h < 4 || h >= 20 ? 'रात' : h < 12 ? 'सुबह' : h < 16 ? 'दोपहर' : 'शाम'} $time';
+}
 bool sameDate(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
 /// "Today", "Tomorrow", "Yesterday" or "3 Jan".

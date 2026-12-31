@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:partner/core/i18n.dart';
 import 'package:partner/core/version.dart';
 import 'package:partner/data/hi.dart';
 
@@ -36,4 +37,14 @@ void main() {
     expect(tooOld('3.0.0', '2.10.0'), isFalse);
     expect(tooOld('2.0.0', ''), isFalse);
   });
+
+  test('the time of day is said as people say it', () {
+    final was = lang;
+    addTearDown(() => lang = was);
+    lang = 'en';
+    expect(clock(DateTime(2027, 1, 4, 23, 59)), '11:59 PM');
+    lang = 'hi';
+    expect([for (final h in [2, 9, 13, 18, 23]) clock(DateTime(2027, 1, 4, h))], ['रात 2:00', 'सुबह 9:00', 'दोपहर 1:00', 'शाम 6:00', 'रात 11:00']);
+  });
 }
+

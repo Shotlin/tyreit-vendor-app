@@ -220,7 +220,7 @@ void main() {
       // "now" in these tests is a Monday, so the shop is closed at once.
       expect(store.data!.availability.reason, ShopState.closedDay);
       await tap(tester, button(t('Add a holiday')));
-      await tap(tester, find.text('OK'));
+      await tap(tester, find.descendant(of: find.byType(DatePickerDialog), matching: find.byType(TextButton)).last);
       expect(store.data!.availability.holidays.single.date, '2027-01-04');
       await finish(tester);
     });

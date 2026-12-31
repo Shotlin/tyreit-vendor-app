@@ -71,6 +71,11 @@ try {
   await tap('Packed? Take a photo'); await shot('pack'); await tap('Take photo'); await page.waitForTimeout(1200); await shot('pack-photo'); await tap('Tyres are ready'); await shot('ready')
   await tap('Give tyres — enter code'); await shot('code'); await code('7314'); await shot('handed-over')
   await tap('Today'); await shot('today'); await page.mouse.move(W / 2, H / 2); await page.mouse.wheel(0, 2000); await shot('today-end')
+  // Closing and reopening, the hours page, and the car booked for fitting.
+  await page.mouse.wheel(0, -4000); await page.waitForTimeout(600)
+  await tap('Close'); await shot('close-shop'); await tap('For 1 hour'); await shot('closed'); await tap('Open now'); await shot('open-again')
+  await tap('Close'); await tap('Holiday or weekly off'); await shot('hours'); await tap('Back'); await page.waitForTimeout(600)
+  await tap('Vehicle has arrived', { under: true }); await shot('arrived'); await tap('Start work', { under: true }); await tap('Check the fit', { under: true }); await shot('fit-check'); await tap('All checked'); await tap('Work done — enter code', { under: true }); await page.keyboard.type('3690', { delay: 60 }); await shot('job-code'); await tap('Finish the job'); await shot('job-done')
   await tap('Orders'); await shot('orders'); await tap('Finished'); await shot('finished')
   await tap('Stock'); await shot('stock'); await tap(`${t('Check stock')} (5)`); await shot('check')
   await tap('Back'); await tap('Update many'); await shot('bulk'); await tap('Back')
