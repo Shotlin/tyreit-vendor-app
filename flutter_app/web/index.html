@@ -18,7 +18,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Tyre It Partner: orders, stock and payments for tyre dealers.">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -31,6 +31,12 @@
 
   <title>Tyre It Partner</title>
   <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#E0301E">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    #splash { position: fixed; inset: 0; background: #E0301E; display: flex; align-items: center; justify-content: center; }
+    #splash img { width: 160px; height: 160px; }
+  </style>
 </head>
 <body>
   <!--
@@ -41,6 +47,8 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <div id="splash"><img src="icons/Icon-maskable-512.png" alt="Tyre It Partner"></div>
+  <script>window.addEventListener('flutter-first-frame', function () { var s = document.getElementById('splash'); if (s) s.remove(); });</script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

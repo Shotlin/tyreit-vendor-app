@@ -77,9 +77,9 @@ class _ClaimsState extends State<ClaimsPage> {
           ? Center(
               child: failed == null
                   ? const CircularProgressIndicator(color: C.red)
-                  : Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(failed!, textAlign: TextAlign.center, style: ts(19, c: C.maroon)), gap, Btn(t('Try again'), onTap: load)])))
+                  : Failed(failed!, load))
           : Screen(bottom: Btn(t('New claim'), icon: Icons.add_a_photo, onTap: start), children: [
-              if (list!.isEmpty) Box(child: Text(t('A customer’s tyre failed? Send photos here. Tyre It takes it up with the company.'), textAlign: TextAlign.center, style: ts(18, c: C.maroon))),
+              if (list!.isEmpty) Nothing('warranty', t('A customer’s tyre failed? Send photos here. Tyre It takes it up with the company.')),
               for (final c in list!) ...[
                 Box(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -187,7 +187,7 @@ class _NewClaimState extends State<NewClaim> {
                 for (final p in photos)
                   ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: Image.memory(p.bytes, width: 92, height: 92, fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(width: 92, height: 92, color: C.mint, child: const Icon(Icons.image, color: C.leaf, size: 40)))),
+                      child: Image.memory(p.bytes, width: 92, height: 92, fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(width: 92, height: 92, color: C.mint, child: const AppIcon(Icons.image, color: C.leaf, size: 40)))),
               ])),
         if (photos.length < 6) ...[
           Btn(t('Take a photo'), icon: Icons.photo_camera, kind: Kind.dark, small: true, onTap: busy ? null : () => photo(true)),

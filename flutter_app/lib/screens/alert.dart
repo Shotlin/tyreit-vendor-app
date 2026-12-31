@@ -90,7 +90,7 @@ class _OrderAlertState extends State<OrderAlert> {
                         child: saying
                             ? ListView(children: [
                                 Row(children: [
-                                  IconButton(onPressed: () => setState(() => saying = false), tooltip: t('Back'), color: C.white, iconSize: 32, icon: const Icon(Icons.arrow_back)),
+                                  IconButton(onPressed: () => setState(() => saying = false), tooltip: t('Back'), color: C.white, iconSize: 32, icon: const AppIcon(Icons.arrow_back)),
                                   Expanded(child: Text(t('Why not?'), style: ts(28, w: 800, c: C.white))),
                                 ]),
                                 const SizedBox(height: 12),

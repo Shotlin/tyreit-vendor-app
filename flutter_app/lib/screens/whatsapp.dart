@@ -88,7 +88,7 @@ class _WhatsAppState extends State<WhatsAppPage> {
             ? Center(
                 child: failed == null
                     ? const CircularProgressIndicator(color: C.red)
-                    : Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(failed!, textAlign: TextAlign.center, style: ts(19, c: C.maroon)), gap, Btn(t('Try again'), onTap: load)])))
+                    : Failed(failed!, load))
             : Screen(children: [
                 Text(t('Get a WhatsApp message for each new order, and again if nobody answers in time.'), style: ts(17, c: C.mute)),
                 gap,

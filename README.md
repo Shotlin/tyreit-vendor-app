@@ -131,4 +131,12 @@ Version 2 is being built in stages (`../coordination/vendor-v2.md`); what the re
 ## Images
 
 `design/tyres-sheet.png` was generated with the Codex image bridge and cut into
-`flutter_app/assets/img/` by `design/cut.py`. `design/icon.py` draws the app icon from the customer app’s logo tyre.
+`flutter_app/assets/img/` by `design/cut.py`. `design/icon.py` draws the app icon from the customer app’s logo tyre,
+and the splash screen and store icon with it.
+
+The app's own icons and the pictures on empty and error pages are `design/icons-sheet.png` and
+`design/states-sheet.png`, generated the same way and cut by `design/cut_art.py`. The store banner is
+`design/feature.py`. Store screenshots: `SCALE=3 STORE=1 node walk.mjs en 360 720` in `flutter_app/webtest`
+after a web build.
+
+`test/large_text_test.dart` opens every main screen at 360 px with the largest text the app allows (130%).

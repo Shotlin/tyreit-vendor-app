@@ -42,7 +42,7 @@ class Today extends StatelessWidget {
           if (!store.sawGuide && jobs.isEmpty) ...[const _Guide(), gap],
           if (count == 0)
             Box(child: Column(children: [
-              ExcludeSemantics(child: Image.asset('assets/img/fitter-thumb.webp', height: 170, errorBuilder: (_, _, _) => const SizedBox(height: 40))),
+              Picture((store.data!.availability.openNow) ? 'done' : 'closed', height: 160),
               const SizedBox(height: 8),
               Text(t('All done. We will ring when an order comes.'), textAlign: TextAlign.center, style: ts(20, w: 650, c: C.maroon)),
               Text(t('Keep this app open and the volume up.'), textAlign: TextAlign.center, style: ts(16, c: C.mute)),
@@ -73,10 +73,10 @@ class Today extends StatelessWidget {
           Btn(t('Warranty claim'), icon: Icons.verified_user, kind: Kind.white, small: true, onTap: () => claimsPage(context)),
           gap,
           if (!store.helper) Box(label: t('Money coming to you'), onTap: () => context.go('/money'), child: Row(children: [
-            const Icon(Icons.account_balance_wallet, color: C.leaf, size: 34),
+            const AppIcon(Icons.account_balance_wallet, color: C.leaf, size: 34),
             const SizedBox(width: 14),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t('Money coming to you'), style: ts(16, c: C.mute)), Text(rupees(coming), style: ts(28, w: 800, c: C.maroon, tab: true))])),
-            const Icon(Icons.chevron_right, color: C.mute),
+            const AppIcon(Icons.chevron_right, color: C.mute),
           ])),
         ]);
       });
@@ -92,7 +92,7 @@ class Loading extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (store.offline || store.trouble) ...[
-              const Icon(Icons.wifi_off, size: 56, color: C.mute),
+              Picture(store.offline ? 'offline' : 'oops'),
               Text(store.offline ? t('No internet') : t('Tyre It is not answering'), textAlign: TextAlign.center, style: ts(24, w: 750, c: C.maroon)),
               gap,
               Btn(t('Try again'), full: false, onTap: store.refresh),
@@ -130,7 +130,7 @@ class JobCard extends StatelessWidget {
             })
           else if (o.open)
             Text('${readyByText(o, store.now())}${late ? ' · ${t('LATE')}' : ''}', style: ts(17, w: 650, c: late ? C.redDeep : C.maroon)),
-          Row(children: [Icon(wayIcon(o), size: 18, color: C.mute), const SizedBox(width: 6), Expanded(child: Text(wayText(o), style: ts(16, c: C.mute)))]),
+          Row(children: [AppIcon(wayIcon(o), size: 18, color: C.mute), const SizedBox(width: 6), Expanded(child: Text(wayText(o), style: ts(16, c: C.mute)))]),
           if (step != null) ...[
             const SizedBox(height: 10),
             Btn(step.label, icon: step.icon, kind: step.kind, small: !first, onTap: answeredOnAlert(o) ? () => showAlert(o) : () => doNext(context, o)),
@@ -152,7 +152,7 @@ class _Guide extends StatelessWidget {
         child: Row(children: [
           CircleAvatar(radius: 17, backgroundColor: C.maroon, child: Text('$n', style: ts(18, w: 800, c: C.butter))),
           const SizedBox(width: 10),
-          Icon(i, color: C.red),
+          AppIcon(i, color: C.red),
           const SizedBox(width: 10),
           Expanded(child: Text(text, style: ts(18, w: 650, c: C.maroon))),
         ]));

@@ -83,7 +83,9 @@ data safety form (crash logs and device identifiers for messaging).
 ## 4. Play Store
 
 1. Make a Google Play developer account (a one-time fee).
-2. You need: a privacy policy web page, the data safety form, screenshots and a short description.
+2. Ready for you in `design/store/`: the app icon, the banner, six screenshots and the text of the listing
+   (`listing.md`, English and Hindi). You must still give: a privacy policy web page, the data safety form,
+   a support email, and a demo dealer sign-in for Google's reviewers.
 3. Upload the `.aab` file from step 2 to a testing track first. New personal accounts may have to run a
    closed test with several testers before going live; check the current rule in Play Console.
 

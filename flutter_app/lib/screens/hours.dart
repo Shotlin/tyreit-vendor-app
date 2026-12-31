@@ -44,7 +44,7 @@ class ShopStatus extends StatelessWidget {
         color: a.openNow ? C.mint : C.blush,
         padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
         child: Row(children: [
-          Icon(a.openNow ? Icons.storefront : Icons.door_front_door, color: a.openNow ? C.leaf : C.redDeep, size: 30),
+          AppIcon(a.openNow ? Icons.storefront : Icons.door_front_door, color: a.openNow ? C.leaf : C.redDeep, size: 30),
           const SizedBox(width: 10),
           Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -177,7 +177,7 @@ class _HoursState extends State<HoursPage> {
                           tooltip: t('Remove'),
                           iconSize: 28,
                           color: C.redDeep,
-                          icon: const Icon(Icons.close),
+                          icon: const AppIcon(Icons.close),
                           onPressed: () => _tell(() => store.api.setHolidays([for (final x in holidays) if (x.date != h.date) x]), done: t('Holiday removed.'))),
                     ])),
                 gap,

@@ -1,3 +1,5 @@
+import 'art.dart';
+export 'art.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,7 +25,7 @@ class Btn extends StatelessWidget {
     if (off && !busy) (bg, fg) = (const Color(0xFFE6D8C4), const Color(0xFF7B6259));
     final r = BorderRadius.circular(small ? 16 : 20);
     final body = Row(mainAxisSize: full ? MainAxisSize.max : MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-      if (busy) ...[SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3, color: fg)), const SizedBox(width: 12)] else if (icon != null) ...[Icon(icon, size: small ? 22 : 26, color: fg), const SizedBox(width: 10)],
+      if (busy) ...[SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3, color: fg)), const SizedBox(width: 12)] else if (icon != null) ...[AppIcon(icon!, size: small ? 22 : 26, color: fg), const SizedBox(width: 10)],
       Flexible(child: Text(busy ? t('Sending…') : text, textAlign: TextAlign.center, maxLines: 2, style: ts(small ? 17 : 20, w: 700, c: fg, h: 1.15))),
     ]);
     return Semantics(
@@ -79,7 +81,7 @@ class Tag extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(30)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: 5)],
+        if (icon != null) ...[AppIcon(icon!, size: 16, color: fg), const SizedBox(width: 5)],
         Flexible(child: Text(text, style: ts(15, w: 700, c: fg, h: 1.2))),
       ]));
 }
@@ -93,7 +95,7 @@ class Fact extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (icon != null) Padding(padding: const EdgeInsets.only(right: 12, top: 3), child: Icon(icon, size: 24, color: C.red)),
+        if (icon != null) Padding(padding: const EdgeInsets.only(right: 12, top: 3), child: AppIcon(icon!, size: 24, color: C.red)),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: ts(15, c: C.mute)), Text(value, style: ts(19, w: 650, c: C.maroon))])),
       ]));
 }
@@ -139,7 +141,7 @@ class Stepper2 extends StatelessWidget {
                           HapticFeedback.selectionClick();
                           onChanged(to);
                         },
-                  child: SizedBox(width: s, height: s, child: Icon(i, color: off ? const Color(0xFFB5A38F) : C.butter, size: s * .5)))));
+                  child: SizedBox(width: s, height: s, child: AppIcon(i, color: off ? const Color(0xFFB5A38F) : C.butter, size: s * .5)))));
     }
 
     return Row(mainAxisSize: MainAxisSize.min, children: [
@@ -199,7 +201,7 @@ class TyrePic extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(child: Image.asset('assets/img/t-${asset(item)}.webp', width: size, height: size, fit: BoxFit.contain, errorBuilder: (_, _, _) => SizedBox(width: size, height: size, child: const Icon(Icons.tire_repair, color: C.mute))));
+  Widget build(BuildContext context) => ExcludeSemantics(child: Image.asset('assets/img/t-${asset(item)}.webp', width: size, height: size, fit: BoxFit.contain, errorBuilder: (_, _, _) => SizedBox(width: size, height: size, child: const AppIcon(Icons.tire_repair, color: C.mute))));
 }
 
 String segmentName(Segment s) => switch (s) {
@@ -238,7 +240,7 @@ Future<T?> sheet<T>(BuildContext context, {required String title, required Widge
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(child: Padding(padding: const EdgeInsets.only(top: 8), child: Semantics(header: true, child: Text(title, style: ts(24, w: 750, c: C.maroon, h: 1.15))))),
-                IconButton(onPressed: () => Navigator.pop(c), tooltip: t('Close'), iconSize: 30, color: C.maroon, constraints: const BoxConstraints(minWidth: 52, minHeight: 52), icon: const Icon(Icons.close)),
+                IconButton(onPressed: () => Navigator.pop(c), tooltip: t('Close'), iconSize: 30, color: C.maroon, constraints: const BoxConstraints(minWidth: 52, minHeight: 52), icon: const AppIcon(Icons.close)),
               ]),
               const SizedBox(height: 8),
               builder(c),
@@ -282,8 +284,35 @@ class Notice extends StatelessWidget {
                                   child: Padding(
                                       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                        Icon(n.bad ? Icons.error_outline : Icons.check_circle, color: C.white),
+                                        AppIcon(n.bad ? Icons.error_outline : Icons.check_circle, color: C.white),
                                         const SizedBox(width: 10),
                                         Flexible(child: Text(n.text, style: ts(17, w: 650, c: C.white))),
                                       ])))))))));
+}
+
+/// A card for a list with nothing in it.
+class Nothing extends StatelessWidget {
+  final String art, text;
+  const Nothing(this.art, this.text, {super.key});
+  @override
+  Widget build(BuildContext context) =>
+      Box(child: Column(children: [Picture(art), const SizedBox(height: 8), Text(text, textAlign: TextAlign.center, style: ts(19, c: C.mute))]));
+}
+
+/// A page that could not be loaded.
+class Failed extends StatelessWidget {
+  final String text;
+  final VoidCallback retry;
+  const Failed(this.text, this.retry, {super.key});
+  @override
+  Widget build(BuildContext context) => Center(
+      child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Picture('oops'),
+            const SizedBox(height: 10),
+            Text(text, textAlign: TextAlign.center, style: ts(19, c: C.maroon)),
+            const SizedBox(height: 10),
+            Btn(t('Try again'), onTap: retry),
+          ])));
 }

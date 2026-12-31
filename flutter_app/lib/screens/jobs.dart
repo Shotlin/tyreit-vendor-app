@@ -46,13 +46,13 @@ class FittingCard extends StatelessWidget {
           Row(children: [
             Expanded(child: Text(j.customerName ?? '', style: ts(17, c: C.mute))),
             if (j.customerPhone != null)
-              IconButton(tooltip: t('Call the customer'), iconSize: 30, color: C.leaf, icon: const Icon(Icons.call), onPressed: () => openUrl(context, 'tel:${j.customerPhone}')),
+              IconButton(tooltip: t('Call the customer'), iconSize: 30, color: C.leaf, icon: const AppIcon(Icons.call), onPressed: () => openUrl(context, 'tel:${j.customerPhone}')),
           ]),
           for (final x in j.tyres)
             Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Row(children: [
-                  Icon(x.here ? Icons.check_circle : Icons.schedule, size: 22, color: x.here ? C.leaf : C.mute),
+                  AppIcon(x.here ? Icons.check_circle : Icons.schedule, size: 22, color: x.here ? C.leaf : C.mute),
                   const SizedBox(width: 8),
                   Expanded(child: Text('${x.qty} × ${x.name} ${x.size}', style: ts(17, w: 700, c: C.maroon))),
                 ])),
@@ -78,7 +78,7 @@ class FittingCard extends StatelessWidget {
 Future<void> fitmentSheet(BuildContext context, Job j) => sheet(context, title: t('Check the fit'), builder: (c) {
       Widget line(String text) => Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Icon(Icons.check_circle_outline, color: C.leaf), const SizedBox(width: 10), Expanded(child: Text(text, style: ts(19, w: 650, c: C.maroon)))]));
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const AppIcon(Icons.check_circle_outline, color: C.leaf), const SizedBox(width: 10), Expanded(child: Text(text, style: ts(19, w: 650, c: C.maroon)))]));
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         line(t('Right size on every wheel')),
         line(t('Wheel nuts tight')),

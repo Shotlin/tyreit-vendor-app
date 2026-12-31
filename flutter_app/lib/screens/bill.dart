@@ -186,7 +186,7 @@ class _BillChoiceState extends State<BillChoice> {
         Box(
             color: C.mint,
             child: Column(children: [
-              const Icon(Icons.check_circle, size: 56, color: C.leaf),
+              const AppIcon(Icons.check_circle, size: 56, color: C.leaf),
               Text(t('Bill made and sent to Tyre It'), textAlign: TextAlign.center, style: ts(20, w: 800, c: C.maroon)),
               Text(b.number ?? '', style: ts(17, c: C.mute, tab: true)),
             ])),

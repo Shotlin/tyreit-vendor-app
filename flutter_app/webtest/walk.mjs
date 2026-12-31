@@ -23,7 +23,7 @@ const server = http.createServer((q, r) => {
 }).listen(0)
 const url = `http://127.0.0.1:${server.address().port}/`
 const browser = await chromium.launch({ channel: 'chrome' })
-const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 })
+const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: +(process.env.SCALE || 1) })
 const errors = []
 page.on('pageerror', e => errors.push(e.message))
 page.on('console', m => m.type() === 'error' && errors.push(m.text()))
@@ -68,6 +68,19 @@ const help = async button => {
 
 try {
   await page.goto(url + '?sem=1'); await page.waitForTimeout(3500)
+  // Play Store screenshots only: SCALE=3 STORE=1 node walk.mjs en 360 720
+  if (process.env.STORE) {
+    const keep = async name => { await page.waitForTimeout(4500); await page.screenshot({ path: path.join(here, '../../design/store', `screen-${name}.png`) }) }
+    await tap(lang === 'hi' ? 'हिंदी' : 'English'); await tap('Use the sample number'); await tap('Send code'); await tap('Use the sample number'); await tap('Sign in'); await keep('1-new-order')
+    await tap(t('Yes, I have all {n}. Accept').replace('{n}', '4')); await tap('Today'); await keep('2-today')
+    await tap('Stock'); await keep('3-stock')
+    await tap('Sold at the counter'); await type('Search size or name', '185/65'); await tap('CEAT Milaze X3 185/65 R15'); await keep('4-counter-sale'); await tap('Back')
+    await tap('Money'); await keep('5-money')
+    // Far down Today: a tall window for a moment, so nothing has to be scrolled to.
+    await tap('Today'); await page.setViewportSize({ width: W, height: 3000 }); await page.waitForTimeout(1500)
+    await page.mouse.click(...await boxes(t('My shop’s numbers')).then(b => [b[0].x, b[0].y])); await page.setViewportSize({ width: W, height: H }); await keep('6-numbers')
+    await browser.close(); server.close(); process.exit(0)
+  }
   await shot('language'); await tap(lang === 'hi' ? 'हिंदी' : 'English')
   await shot('login'); await tap('Use the sample number'); await tap('Send code'); await tap('Use the sample number'); await tap('Sign in')
   await page.waitForTimeout(800); await shot('new-order')

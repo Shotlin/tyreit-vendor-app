@@ -68,7 +68,7 @@ class Shell extends StatelessWidget {
         const icons = [Icons.home_outlined, Icons.assignment_outlined, Icons.inventory_2_outlined, Icons.account_balance_wallet_outlined];
         const on = [Icons.home, Icons.assignment, Icons.inventory_2, Icons.account_balance_wallet];
         Widget icon(int i, bool selected) {
-          final w = Icon(selected ? on[i] : icons[i], size: 30, color: selected ? C.butter : C.maroon);
+          final w = AppIcon(selected ? on[i] : icons[i], size: 30, color: selected ? C.butter : C.maroon);
           return i == 1 && fresh > 0 ? Badge(label: Text('$fresh'), backgroundColor: C.red, child: w) : w;
         }
 
@@ -83,7 +83,7 @@ class Shell extends StatelessWidget {
                         child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                             child: Row(children: [
-                              Icon(store.offline ? Icons.wifi_off : Icons.cloud_off, color: C.maroon),
+                              AppIcon(store.offline ? Icons.wifi_off : Icons.cloud_off, color: C.maroon),
                               const SizedBox(width: 10),
                               Expanded(
                                   child: Text(
@@ -102,7 +102,7 @@ class Shell extends StatelessWidget {
                 surfaceTintColor: Colors.transparent,
                 toolbarHeight: 64,
                 automaticallyImplyLeading: false,
-                leading: tab >= 0 ? null : IconButton(tooltip: t('Back'), iconSize: 30, color: C.maroon, icon: const Icon(Icons.arrow_back), onPressed: () => context.canPop() ? context.pop() : context.go('/')),
+                leading: tab >= 0 ? null : IconButton(tooltip: t('Back'), iconSize: 30, color: C.maroon, icon: const AppIcon(Icons.arrow_back), onPressed: () => context.canPop() ? context.pop() : context.go('/')),
                 titleSpacing: tab >= 0 ? 16 : 0,
                 title: Row(children: [
                   const Logo(h: 30),
@@ -113,7 +113,7 @@ class Shell extends StatelessWidget {
                   if (at != '/profile')
                     Padding(
                         padding: const EdgeInsets.only(right: 8),
-                        child: TextButton.icon(onPressed: () => context.push('/profile'), style: TextButton.styleFrom(minimumSize: const Size(52, 52), backgroundColor: C.white, foregroundColor: C.maroon), icon: const Icon(Icons.help_outline, size: 24), label: Text(t('Help'), style: ts(16, w: 700, c: C.maroon)))),
+                        child: TextButton.icon(onPressed: () => context.push('/profile'), style: TextButton.styleFrom(minimumSize: const Size(52, 52), backgroundColor: C.white, foregroundColor: C.maroon), icon: const AppIcon(Icons.help_outline, size: 24), label: Text(t('Help'), style: ts(16, w: 700, c: C.maroon)))),
                 ]),
             body: wide
                 ? Row(children: [
@@ -231,7 +231,7 @@ class UpdateNeeded extends StatelessWidget {
                 child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24),
                     child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      const Icon(Icons.system_update, size: 72, color: C.maroon),
+                      const AppIcon(Icons.system_update, size: 72, color: C.maroon),
                       gap,
                       Text(t('Please update the app'), textAlign: TextAlign.center, style: ts(26, w: 800, c: C.maroon)),
                       gap,

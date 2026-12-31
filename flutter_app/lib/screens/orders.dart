@@ -31,7 +31,7 @@ class _OrdersState extends State<Orders> {
           const SizedBox(height: 8),
           Row(children: [tab('${t('Open')} (${open.length})', false), const SizedBox(width: 8), tab(t('Finished'), true)]),
           gap,
-          if ((old ? past : open).isEmpty) Box(child: Text(old ? t('No finished orders yet.') : t('No open orders.'), textAlign: TextAlign.center, style: ts(19, c: C.mute))),
+          if ((old ? past : open).isEmpty) Nothing('quiet', old ? t('No finished orders yet.') : t('No open orders.')),
           if (old)
             for (final o in past) ...[
               Box(
@@ -125,7 +125,7 @@ class _Steps extends StatelessWidget {
         Padding(
             padding: const EdgeInsets.symmetric(vertical: 7),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Semantics(label: s.$2 ? t('Done') : t('Not done'), child: CircleAvatar(radius: 16, backgroundColor: s.$2 ? C.leaf : i == now ? C.red : C.line, child: s.$2 ? const Icon(Icons.check, color: C.white, size: 20) : Text('${i + 1}', style: ts(17, w: 800, c: i == now ? C.white : C.mute)))),
+              Semantics(label: s.$2 ? t('Done') : t('Not done'), child: CircleAvatar(radius: 16, backgroundColor: s.$2 ? C.leaf : i == now ? C.red : C.line, child: s.$2 ? const AppIcon(Icons.check, color: C.white, size: 20) : Text('${i + 1}', style: ts(17, w: 800, c: i == now ? C.white : C.mute)))),
               const SizedBox(width: 12),
               Expanded(child: Text(s.$1, style: ts(18, w: i == now ? 750 : 550, c: C.maroon))),
             ])),

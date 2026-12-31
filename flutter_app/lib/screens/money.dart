@@ -96,7 +96,7 @@ class _MoneyState extends State<Money> {
               if (held > 0) Padding(padding: const EdgeInsets.only(top: 6), child: Text(t('{amount} of this is waiting. See why below.', {'amount': rupees(held)}), style: ts(17, w: 750, c: C.redDeep))),
             ])),
             gap,
-            if (list.isEmpty) Box(child: Text(t('No payments yet.'), textAlign: TextAlign.center, style: ts(19, c: C.mute))),
+            if (list.isEmpty) Nothing('nomoney', t('No payments yet.')),
             for (final s in list) ...[
               Box(
                   onTap: () => _detail(context, s),

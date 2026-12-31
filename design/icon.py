@@ -50,6 +50,26 @@ for name, k in {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}.i
 (res / 'values/colors.xml').write_text(
     '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#E0301E</color>\n</resources>\n', encoding='utf-8')
 
+# The mark shown while the app starts, before Android 12 (12 and later use the launcher's).
+(res / 'drawable-xxxhdpi').mkdir(exist_ok=True)
+mark(576, .8).save(res / 'drawable-xxxhdpi/splash_mark.png')
+LAUNCH = ('<?xml version="1.0" encoding="utf-8"?>\n<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
+          '    <item android:drawable="@color/ic_launcher_background"/>\n'
+          '    <item><bitmap android:gravity="center" android:src="@drawable/splash_mark"/></item>\n</layer-list>\n')
+for folder in ('drawable', 'drawable-v21'):
+    (res / folder / 'launch_background.xml').write_text(LAUNCH, encoding='utf-8')
+for folder, parent in (('values-v31', 'Light'), ('values-night-v31', 'Black')):
+    (res / folder).mkdir(exist_ok=True)
+    (res / folder / 'styles.xml').write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+        f'    <style name="LaunchTheme" parent="@android:style/Theme.{parent}.NoTitleBar">\n'
+        '        <item name="android:windowSplashScreenBackground">@color/ic_launcher_background</item>\n'
+        '        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>\n'
+        '    </style>\n</resources>\n', encoding='utf-8')
+# Play Store: a full square, the store rounds it itself.
+(here / 'store').mkdir(exist_ok=True)
+tile(512, .72).convert('RGB').save(here / 'store/icon-512.png')
+
 tile(64, .82, .22).save(app / 'web/favicon.png')
 for px in (192, 512):
     tile(px, .72, .22).save(app / f'web/icons/Icon-{px}.png')

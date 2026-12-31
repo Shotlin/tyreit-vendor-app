@@ -62,16 +62,9 @@ class _NumbersState extends State<NumbersPage> {
             final n = s.data;
             if (s.hasError) {
               final e = s.error;
-              return Center(
-                  child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text(errorText(e is ApiException ? e.code : ApiCode.other), textAlign: TextAlign.center, style: ts(19, c: C.maroon)),
-                        gap,
-                        Btn(t('Try again'), onTap: () => setState(() {
-                              load = store.api.numbers();
-                            })),
-                      ])));
+              return Failed(errorText(e is ApiException ? e.code : ApiCode.other), () => setState(() {
+                    load = store.api.numbers();
+                  }));
             }
             if (n == null) return const Center(child: CircularProgressIndicator(color: C.red));
             return Screen(children: [
@@ -81,7 +74,7 @@ class _NumbersState extends State<NumbersPage> {
                 Box(
                     color: i.tone == 'good' ? C.mint : i.tone == 'warn' ? C.blush : C.white,
                     child: Row(children: [
-                      Icon(i.tone == 'good' ? Icons.thumb_up : i.tone == 'warn' ? Icons.priority_high : Icons.insights, color: i.tone == 'good' ? C.leaf : C.redDeep, size: 30),
+                      AppIcon(i.tone == 'good' ? Icons.thumb_up : i.tone == 'warn' ? Icons.priority_high : Icons.insights, color: i.tone == 'good' ? C.leaf : C.redDeep, size: 30),
                       const SizedBox(width: 12),
                       Expanded(child: Text(insightWords(i), style: ts(18, w: 700, c: C.maroon))),
                     ])),

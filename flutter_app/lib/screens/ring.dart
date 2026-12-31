@@ -24,7 +24,7 @@ class RingWarning extends StatelessWidget {
                   edge: C.redDeep,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Row(children: [
-                      const Icon(Icons.notifications_off, color: C.redDeep, size: 30),
+                      const AppIcon(Icons.notifications_off, color: C.redDeep, size: 30),
                       const SizedBox(width: 10),
                       Expanded(child: Text(t('Orders may not ring on this phone'), style: ts(19, w: 800, c: C.redDeep))),
                     ]),
@@ -72,7 +72,7 @@ class _RingPageState extends State<RingPage> {
       child: Box(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(done == null ? Icons.info : done ? Icons.check_circle : Icons.cancel, size: 30, color: done == null ? C.mute : done ? C.leaf : C.redDeep),
+          AppIcon(done == null ? Icons.info : done ? Icons.check_circle : Icons.cancel, size: 30, color: done == null ? C.mute : done ? C.leaf : C.redDeep),
           const SizedBox(width: 10),
           Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -29,7 +29,7 @@ AppBar pageBar(BuildContext context, String title) => AppBar(
     backgroundColor: C.butter,
     surfaceTintColor: Colors.transparent,
     foregroundColor: C.maroon,
-    leading: IconButton(tooltip: t('Back'), iconSize: 30, color: C.maroon, icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
+    leading: IconButton(tooltip: t('Back'), iconSize: 30, color: C.maroon, icon: const AppIcon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
     title: Text(title, style: ts(22, w: 800, c: C.maroon)));
 
 /// Stock changes that did not go through. It stays until the vendor has read it.

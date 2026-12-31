@@ -190,7 +190,7 @@ class _BillState extends State<_Bill> {
         Btn(t('Choose a PDF or photo'), icon: Icons.upload_file, kind: Kind.white, onTap: () => pick(false)),
       ] else ...[
         Box(color: C.mint, child: Column(children: [
-          if (photo) ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.memory(f.bytes, height: 180, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.image, size: 80, color: C.leaf))) else const Icon(Icons.picture_as_pdf, size: 64, color: C.leaf),
+          if (photo) ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.memory(f.bytes, height: 180, fit: BoxFit.cover, errorBuilder: (_, _, _) => const AppIcon(Icons.image, size: 80, color: C.leaf))) else const AppIcon(Icons.picture_as_pdf, size: 64, color: C.leaf),
           Text(f.name, textAlign: TextAlign.center, style: ts(16, c: C.maroon)),
         ])),
         gap,
@@ -272,7 +272,7 @@ class _ReadyState extends State<_Ready> {
           Btn(t('Take photo'), icon: Icons.photo_camera, onTap: take)
         else
           Box(color: C.mint, child: Row(children: [
-            const Icon(Icons.check_circle, color: C.leaf, size: 40),
+            const AppIcon(Icons.check_circle, color: C.leaf, size: 40),
             const SizedBox(width: 12),
             Expanded(child: Text(t('Photo added'), style: ts(20, w: 700, c: C.maroon))),
             TextButton(onPressed: take, child: Text(t('Again'), style: ts(17, w: 700, c: C.red))),
@@ -345,7 +345,7 @@ class _CodeState extends State<_Code> {
                 label: icon == null ? d : t('Delete'),
                 excludeSemantics: true,
                 onTap: on ?? () => key(d),
-                child: Material(color: C.white, borderRadius: BorderRadius.circular(18), child: InkWell(borderRadius: BorderRadius.circular(18), onTap: on ?? () => key(d), child: SizedBox(height: 58, child: Center(child: icon != null ? Icon(icon, size: 28, color: C.maroon) : Text(d, style: ts(28, w: 750, c: C.maroon)))))))));
+                child: Material(color: C.white, borderRadius: BorderRadius.circular(18), child: InkWell(borderRadius: BorderRadius.circular(18), onTap: on ?? () => key(d), child: SizedBox(height: 58, child: Center(child: icon != null ? AppIcon(icon, size: 28, color: C.maroon) : Text(d, style: ts(28, w: 750, c: C.maroon)))))))));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(who, textAlign: TextAlign.center, style: ts(19, w: 650, c: C.maroon)),
       gap,
@@ -585,7 +585,7 @@ class _ReturnFormState extends State<_ReturnForm> {
         TextButton.icon(
             onPressed: busy ? null : take,
             style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: C.maroon),
-            icon: Icon(photo == null ? Icons.photo_camera : Icons.check_circle),
+            icon: AppIcon(photo == null ? Icons.photo_camera : Icons.check_circle),
             label: Text(photo == null ? t('Take a photo of it (if you want)') : t('Photo added'), style: ts(17, w: 700, c: C.maroon))),
       ]);
 }

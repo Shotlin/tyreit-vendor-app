@@ -57,7 +57,7 @@ class _StockState extends State<StockPage> {
           Head(t('My stock'), sub: t('Tap − or + when you sell or receive tyres.')),
           Btn(t('Sold at the counter'), icon: Icons.point_of_sale, small: true, onTap: () => context.push('/sell')),
           gap,
-          TextField(onChanged: (v) => setState(() => query = v), style: ts(19, c: C.maroon), decoration: InputDecoration(hintText: t('Search size or name'), prefixIcon: const Icon(Icons.search, color: C.mute))),
+          TextField(onChanged: (v) => setState(() => query = v), style: ts(19, c: C.maroon), decoration: InputDecoration(hintText: t('Search size or name'), prefixIcon: const AppIcon(Icons.search, color: C.mute))),
           const SizedBox(height: 8),
           SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
             chip(t('All'), null),
@@ -71,9 +71,9 @@ class _StockState extends State<StockPage> {
             Expanded(child: Btn(t('Update many'), kind: Kind.white, small: true, onTap: () => context.push('/bulk'))),
           ]),
           gap,
-          if (list.isEmpty) Box(child: Text(t('Nothing found.'), textAlign: TextAlign.center, style: ts(19, c: C.mute))),
+          if (list.isEmpty) Nothing('search', t('Nothing found.')),
           for (final s in list) ...[_Row(s), gap],
-          if (!store.helper) Btn(t('Add a tyre to my list'), icon: Icons.add, kind: Kind.white, small: true, onTap: () => context.push('/add')),
+          if (!store.helper) Btn(t('Add a tyre to my list'), icon: Icons.add_circle_outline, kind: Kind.white, small: true, onTap: () => context.push('/add')),
         ]);
       });
 }
@@ -97,7 +97,7 @@ class _Row extends StatelessWidget {
               Text(s.size, style: ts(21, w: 800, c: C.maroon, tab: true)),
               Text(skuTitle(s), style: ts(17, c: C.maroon)),
             ])),
-            const Icon(Icons.chevron_right, color: C.mute),
+            const AppIcon(Icons.chevron_right, color: C.mute),
           ]),
           if (conditionTag(s) != null) Padding(padding: const EdgeInsets.only(top: 4), child: conditionTag(s)!),
           if (offerTag(s.status) != null) Padding(padding: const EdgeInsets.only(top: 4), child: offerTag(s.status)!),
@@ -220,7 +220,7 @@ class _CheckState extends State<CheckStock> {
         if (at >= list.length) {
           return Screen(children: [
             const SizedBox(height: 40),
-            const Icon(Icons.check_circle, size: 96, color: C.leaf),
+            const AppIcon(Icons.check_circle, size: 96, color: C.leaf),
             Head(t('Stock is up to date')),
             Btn(t('Back to my work'), onTap: () => context.go('/')),
           ]);

@@ -134,7 +134,7 @@ class _SellState extends State<SellPage> {
                   onChanged: (_) => setState(() {}),
                   onSubmitted: submitted,
                   style: ts(19, c: C.maroon),
-                  decoration: InputDecoration(hintText: t('Search size or name'), prefixIcon: const Icon(Icons.search, color: C.mute))),
+                  decoration: InputDecoration(hintText: t('Search size or name'), prefixIcon: const AppIcon(Icons.search, color: C.mute))),
               if (phone.android) ...[
                 const SizedBox(height: 8),
                 Row(children: [
@@ -152,7 +152,7 @@ class _SellState extends State<SellPage> {
                 Box(color: C.blush, child: Text(t('Some of these are kept for an order. Tell Tyre It if you cannot send it.'), style: ts(17, w: 700, c: C.redDeep))),
                 gap,
               ],
-              if (list.isEmpty) Box(child: Text(t('Nothing found.'), textAlign: TextAlign.center, style: ts(19, c: C.mute))),
+              if (list.isEmpty) Nothing('search', t('Nothing found.')),
               for (final s in list.take(q.isEmpty ? 8 : 30)) ...[_tyre(s), const SizedBox(height: 8)],
               gap,
               FutureBuilder(
@@ -182,7 +182,7 @@ class _SellState extends State<SellPage> {
             Text('${s.brandName} ${s.name}', style: ts(16, c: C.maroon)),
             Text(t('{n} in shop', {'n': s.onHand}), style: ts(15, c: C.mute)),
           ])),
-          if (n == 0) const Icon(Icons.add_circle, color: C.red, size: 36) else Stepper2(value: n, min: 0, max: s.onHand, name: s.size, onChanged: (v) => put(s, v)),
+          if (n == 0) const AppIcon(Icons.add_circle, color: C.red, size: 36) else Stepper2(value: n, min: 0, max: s.onHand, name: s.size, onChanged: (v) => put(s, v)),
         ]));
   }
 

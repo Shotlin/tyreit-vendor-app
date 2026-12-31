@@ -47,7 +47,7 @@ class _AddState extends State<AddTyre> {
   @override
   Widget build(BuildContext context) => Screen(children: [
         Head(t('Add a tyre'), sub: t('Find the size printed on the tyre.')),
-        TextField(onChanged: search, style: ts(19, c: C.maroon), decoration: InputDecoration(hintText: t('Search size or name'), prefixIcon: const Icon(Icons.search, color: C.mute))),
+        TextField(onChanged: search, style: ts(19, c: C.maroon), decoration: InputDecoration(hintText: t('Search size or name'), prefixIcon: const AppIcon(Icons.search, color: C.mute))),
         gap,
         if (failed != null) ...[
           Box(child: Text(failed == ApiCode.offline ? t('No internet') : errorText(failed!), textAlign: TextAlign.center, style: ts(19, c: C.redDeep))),
@@ -56,7 +56,7 @@ class _AddState extends State<AddTyre> {
         ] else if (found == null)
           const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator(color: C.red)))
         else ...[
-          if (found!.isEmpty) Box(child: Text(t('Nothing found.'), textAlign: TextAlign.center, style: ts(19, c: C.mute))),
+          if (found!.isEmpty) Nothing('search', t('Nothing found.')),
           for (final c in found!) ...[
             Box(
                 onTap: () => sheet(context, title: c.size, builder: (_) => _Offer(c, onSent: () => search(query))),
@@ -67,7 +67,7 @@ class _AddState extends State<AddTyre> {
                     Text('${c.brandName} ${c.name}', style: ts(17, c: C.maroon)),
                     Text(t('M.R.P. {money}', {'money': rupees(c.mrpPaise)}), style: ts(15, c: C.mute)),
                   ])),
-                  const Icon(Icons.add_circle, color: C.red, size: 36),
+                  const AppIcon(Icons.add_circle, color: C.red, size: 36),
                 ])),
             gap,
           ],

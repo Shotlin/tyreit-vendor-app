@@ -95,14 +95,15 @@ class _HelpersState extends State<HelpersPage> {
           ? Center(
               child: failed == null
                   ? const CircularProgressIndicator(color: C.red)
-                  : Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(failed!, textAlign: TextAlign.center, style: ts(19, c: C.maroon)), gap, Btn(t('Try again'), onTap: load)])))
+                  : Failed(failed!, load))
           : Screen(children: [
               Text(t('A helper can take orders and count stock. A helper never sees money, prices or bank details.'), style: ts(17, c: C.mute)),
               gap,
+              if (list!.every((h) => h.owner)) ...[const Picture('helpers'), gap],
               for (final h in list!.where((h) => !h.owner)) ...[
                 Box(
                     child: Row(children: [
-                  const Icon(Icons.person, color: C.maroon, size: 32),
+                  const AppIcon(Icons.person, color: C.maroon, size: 32),
                   const SizedBox(width: 12),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(h.name ?? h.phone, style: ts(20, w: 750, c: C.maroon)), Text(h.phone, style: ts(16, c: C.mute, tab: true))])),
                   TextButton(onPressed: () => remove(h), child: Text(t('Remove'), style: ts(17, w: 800, c: C.red))),

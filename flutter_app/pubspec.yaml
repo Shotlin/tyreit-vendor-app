@@ -67,6 +67,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/img/
+    - assets/icons/
     - assets/sfx/
   fonts:
     # The web engine fetches Roboto from Google unless a family of that name exists here.
