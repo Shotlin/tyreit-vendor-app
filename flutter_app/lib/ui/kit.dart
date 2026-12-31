@@ -270,7 +270,8 @@ class Notice extends StatelessWidget {
               child: Align(
                   alignment: Alignment.topCenter,
                   child: Padding(
-                      padding: const EdgeInsets.all(12),
+                      // Below the top bar, so Back and Help stay in reach while it shows.
+                      padding: const EdgeInsets.fromLTRB(12, 68, 12, 12),
                       child: Semantics(
                           liveRegion: true,
                           child: Material(
