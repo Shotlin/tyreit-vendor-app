@@ -33,8 +33,21 @@ class Store extends ChangeNotifier {
   bool signedIn = false, chosenLanguage = false, sawGuide = false, sound = true;
   bool offline = false;
 
+  /// The server cannot answer just now, though the phone has internet.
+  bool trouble = false;
+
+  /// A queued change was tried and could not be sent yet.
+  bool stuck = false;
+
   /// Stock changes not yet accepted by the server, oldest first.
   List<Map<String, Object?>> queue = [];
+
+  /// The shop that made the queued changes.
+  String? queueOwner;
+
+  /// Changes the server would not take, shown until the vendor has seen them:
+  /// {'tyre': name} for one tyre, {'lost': count} for another sign-in's.
+  List<Map<String, Object?>> refused = [];
 
   /// Alerts the partner has silenced; the job stays on Today.
   final silenced = <String>{};
@@ -54,6 +67,8 @@ class Store extends ChangeNotifier {
         sawGuide = j['guide'] as bool;
         sound = j['sound'] as bool;
         queue = [for (final q in j['queue'] as List) (q as Map).cast<String, Object?>()];
+        queueOwner = j['owner'] as String?;
+        refused = [for (final r in j['refused'] as List? ?? const []) (r as Map).cast<String, Object?>()];
         if (j['data'] != null) data = Snapshot.fromJson((j['data'] as Map).cast());
       } catch (_) {/* a broken save starts fresh */}
     }
@@ -61,7 +76,7 @@ class Store extends ChangeNotifier {
   }
 
   Future<void> save() async => (await SharedPreferences.getInstance())
-      .setString(_k, jsonEncode({'lang': lang, 'in': signedIn, 'chosen': chosenLanguage, 'guide': sawGuide, 'sound': sound, 'queue': queue, 'data': data?.toJson()}));
+      .setString(_k, jsonEncode({'lang': lang, 'in': signedIn, 'chosen': chosenLanguage, 'guide': sawGuide, 'sound': sound, 'queue': queue, 'owner': queueOwner, 'refused': refused, 'data': data?.toJson()}));
 
   void _changed() {
     save();
@@ -98,17 +113,30 @@ class Store extends ChangeNotifier {
   Future<void> _refreshOnce() async {
     if (!signedIn) return;
     try {
-      await _flush();
-      final fresh = await api.fetch();
+      if (data != null) await _flush();
+      var fresh = await api.fetch();
       if (!signedIn) return;
+      if (data == null && queue.isNotEmpty) {
+        // Signed in again: kept changes go only to the shop that made them.
+        if (fresh.partner.id == queueOwner) {
+          data = fresh;
+          await _flush();
+          fresh = await api.fetch();
+          if (!signedIn) return;
+        } else {
+          refused.add({'lost': queue.length});
+          queue = [];
+        }
+      }
       data = fresh;
       for (final q in queue) {
         _apply(q);
       }
-      offline = false;
+      offline = trouble = false;
     } on ApiException catch (e) {
-      if (e.code == ApiCode.offline) offline = true;
-      if (e.code == ApiCode.unauthenticated) return signOut();
+      if (e.code == ApiCode.unauthenticated) return signOut(expired: true);
+      offline = e.code == ApiCode.offline;
+      trouble = !offline && e.code.temporary;
     } catch (error, stack) {
       // An answer the app cannot read must not freeze the screen.
       FlutterError.reportError(FlutterErrorDetails(exception: error, stack: stack));
@@ -148,11 +176,18 @@ class Store extends ChangeNotifier {
     await refresh();
   }
 
-  void signOut() {
+  /// [expired] is the server ending the session: changes not yet sent are kept
+  /// for the next sign-in of the same shop.
+  void signOut({bool expired = false}) {
     if (signedIn) api.logout();
     signedIn = false;
     data = null;
-    queue = [];
+    if (!expired) {
+      queue = [];
+      refused = [];
+      queueOwner = null;
+    }
+    offline = trouble = stuck = false;
     silenced.clear();
     _keys.clear();
     _changed();
@@ -183,6 +218,11 @@ class Store extends ChangeNotifier {
   /// What should ring right now: a changed order first, so nothing wrong is sent.
   Alert? get alerting => [for (final e in unseen) Alert(event: e, order: order(e.partId ?? '')), for (final o in waiting) Alert(order: o)].where((a) => !silenced.contains(a.key)).firstOrNull;
 
+  void seenRefused() {
+    refused = [];
+    _changed();
+  }
+
   /// Order actions need the server's yes. A retry of the same action reuses its
   /// key, so a lost reply can never do it twice. Returns null when it worked.
   Future<ApiCode?> send(String action, Future<void> Function(String key) call) async {
@@ -190,8 +230,9 @@ class Store extends ChangeNotifier {
     try {
       await call(key);
     } on ApiException catch (e) {
-      if (e.code == ApiCode.offline) {
-        offline = true;
+      // Not a no: the key is kept, so trying again is the same request.
+      if (e.code.temporary) {
+        if (e.code == ApiCode.offline) offline = true;
         notifyListeners();
         return e.code;
       }
@@ -226,6 +267,7 @@ class Store extends ChangeNotifier {
       });
 
   void _enqueue(Map<String, Object?> op) {
+    queueOwner = data?.partner.id ?? queueOwner;
     queue.add(op);
     _apply(op);
     _changed();
@@ -246,20 +288,45 @@ class Store extends ChangeNotifier {
     data = d.copy(stock: [for (final s in d.stock) edit(s)]);
   }
 
+  /// Sends queued changes in order. A change leaves the queue only once the
+  /// server has it, or has refused it and the vendor is told.
   Future<void> _flush() async {
     while (queue.isNotEmpty) {
       final q = queue.first;
       try {
-        await switch (q['op']) {
-          'stock' => api.updateStock(q['offerId'] as String, onHand: q['onHand'] as int?, damaged: q['damaged'] as int?),
-          'confirm' => api.confirmStock(q['offerId'] as String),
-          _ => api.bulkStock((q['rows'] as Map).cast()),
-        };
+        switch (q['op']) {
+          case 'stock':
+            await api.updateStock(q['offerId'] as String, onHand: q['onHand'] as int?, damaged: q['damaged'] as int?);
+          case 'confirm':
+            await api.confirmStock(q['offerId'] as String);
+          default:
+            final result = await api.bulkStock((q['rows'] as Map).cast());
+            for (final sku in result.unknownSkus) {
+              _refuse(_tyreName(bySku(sku)) ?? sku);
+            }
+        }
       } on ApiException catch (e) {
         if (e.code == ApiCode.offline || e.code == ApiCode.unauthenticated) rethrow;
-        // The server refused it; dropping it shows the server's truth again.
+        if (e.code.temporary) {
+          stuck = true; // kept, and tried again on the next refresh
+          return;
+        }
+        if (q['rows'] case final Map rows) {
+          for (final sku in rows.keys) {
+            _refuse(_tyreName(bySku('$sku')) ?? '$sku');
+          }
+        } else {
+          _refuse(_tyreName(stock.where((s) => s.offerId == q['offerId']).firstOrNull) ?? '${q['offerId']}');
+        }
       }
       queue.remove(q);
     }
+    stuck = false;
+  }
+
+  String? _tyreName(StockItem? s) => s == null ? null : '${s.name} ${s.size}';
+
+  void _refuse(String tyre) {
+    if (!refused.any((r) => r['tyre'] == tyre)) refused.add({'tyre': tyre});
   }
 }

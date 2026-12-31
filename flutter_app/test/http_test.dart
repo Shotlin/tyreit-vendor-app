@@ -70,4 +70,17 @@ void main() {
     await expectLater(api.verifyCode('id', '123456', lang: 'en'), throwsA(isA<ApiException>()));
     expect(api.signedIn, isFalse);
   });
+
+  test('a server fault while renewing the sign-in does not sign the shop out', () async {
+    final api = await signedIn((r) async => r.url.path == '/v1/auth/refresh' ? http.Response('<html>502 Bad Gateway</html>', 502) : fail(401, 'UNAUTHENTICATED'));
+    await expectLater(api.accept('k', 'a'), throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCode.unavailable)));
+    expect(api.signedIn, isTrue);
+  });
+
+  test('one failed request among those of a refresh is reported as itself', () async {
+    final api = await signedIn((r) async => r.url.path == '/v1/partner/me'
+        ? ok({'id': 'p', 'legalName': 'x', 'phone': '+91', 'address': 'a', 'locality': 'l', 'openHours': '9-6', 'status': 'active', 'brands': <String>[], 'slaMinutes': 15, 'payoutReady': true})
+        : fail(503, 'UNAVAILABLE'));
+    await expectLater(api.fetch(), throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCode.unavailable)));
+  });
 }

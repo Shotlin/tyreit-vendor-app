@@ -65,7 +65,7 @@ class Shell extends StatelessWidget {
         }
 
         final body = Column(children: [
-          if (store.offline)
+          if (store.offline || store.trouble || store.stuck)
             Semantics(
                 liveRegion: true,
                 child: Material(
@@ -75,9 +75,16 @@ class Shell extends StatelessWidget {
                         child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                             child: Row(children: [
-                              const Icon(Icons.wifi_off, color: C.maroon),
+                              Icon(store.offline ? Icons.wifi_off : Icons.cloud_off, color: C.maroon),
                               const SizedBox(width: 10),
-                              Expanded(child: Text(store.queue.isEmpty ? t('No internet. Showing saved information. Tap to try again.') : t('No internet. Stock changes are saved and will be sent. Tap to try again.'), style: ts(16, w: 700, c: C.maroon))),
+                              Expanded(
+                                  child: Text(
+                                      store.offline
+                                          ? (store.queue.isEmpty ? t('No internet. Showing saved information. Tap to try again.') : t('No internet. Stock changes are saved and will be sent. Tap to try again.'))
+                                          : store.trouble
+                                              ? t('Tyre It is not answering. Showing saved information. Tap to try again.')
+                                              : t('Stock changes are saved but not sent yet. We keep trying.'),
+                                      style: ts(16, w: 700, c: C.maroon))),
                             ]))))),
           Expanded(child: child),
         ]);

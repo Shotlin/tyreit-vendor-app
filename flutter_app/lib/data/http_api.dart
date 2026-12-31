@@ -73,6 +73,9 @@ class HttpApi implements PartnerApi {
     try {
       code = ApiCode.parse(((jsonDecode(utf8.decode(response.bodyBytes)) as Map)['error'] as Map)['code']);
     } catch (_) {/* not the contract's error shape */}
+    // A proxy or a restarting server answers in its own words: that is not a refusal.
+    final status = response.statusCode;
+    if (code == ApiCode.other && (status >= 500 || status == 429 || status == 408)) code = ApiCode.unavailable;
     if (auth && code == ApiCode.unauthenticated) {
       if (!again && await _renew()) return _send(method, path, json: json, bytes: bytes, type: type, query: query, key: key, again: true);
       await _forget();
@@ -88,7 +91,8 @@ class HttpApi implements PartnerApi {
           await _keep(await _json('POST', '/v1/auth/refresh', json: {'refreshToken': token}, auth: false));
           return true;
         } on ApiException catch (e) {
-          if (e.code == ApiCode.offline) rethrow;
+          // Only a real refusal ends the session, never a server having a bad minute.
+          if (e.code.temporary) rethrow;
           return false;
         }
       }()
@@ -99,7 +103,7 @@ class HttpApi implements PartnerApi {
     try {
       return (jsonDecode(utf8.decode(r.bodyBytes)) as Map).cast<String, Object?>();
     } catch (_) {
-      throw const ApiException(ApiCode.other);
+      throw const ApiException(ApiCode.unavailable);
     }
   }
 
@@ -145,7 +149,8 @@ class HttpApi implements PartnerApi {
     if (_refresh == null) throw const ApiException(ApiCode.unauthenticated);
     // The first call renews the token if it has expired, before the rest run together.
     final partner = PartnerProfile.fromJson(await _json('GET', '/v1/partner/me'));
-    final (orders, stock, events, settlements, tickets, changes, config) = await (
+    // Future.wait, so that one failed request is reported as itself.
+    final all = await Future.wait<Object>([
       _pages('/v1/partner/orders', PartnerOrder.fromJson),
       _pages('/v1/partner/stock', StockItem.fromJson, max: 20),
       _json('GET', '/v1/partner/events', query: {'limit': '100'}),
@@ -153,7 +158,9 @@ class HttpApi implements PartnerApi {
       _json('GET', '/v1/tickets'),
       _json('GET', '/v1/partner/change-requests'),
       _json('GET', '/v1/config', auth: false),
-    ).wait;
+    ]);
+    final orders = all[0] as List<PartnerOrder>, stock = all[1] as List<StockItem>, settlements = all[3] as List<Settlement>;
+    final events = all[2] as Map<String, Object?>, tickets = all[4] as Map<String, Object?>, changes = all[5] as Map<String, Object?>, config = all[6] as Map<String, Object?>;
     return Snapshot(
         partner: partner,
         personName: _name ?? '',

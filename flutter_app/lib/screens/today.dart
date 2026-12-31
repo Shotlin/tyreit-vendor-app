@@ -28,6 +28,7 @@ class Today extends StatelessWidget {
         final coming = store.data!.settlements.where((s) => s.coming).fold(0, (a, s) => a + s.amountPaise);
         return Screen(children: [
           Head(jobs.isEmpty ? t('No work waiting') : jobs.length == 1 ? t('1 thing to do') : t('{n} things to do', {'n': jobs.length}), sub: jobs.isEmpty ? null : t('Start from the top.')),
+          if (store.refused.isNotEmpty) ...[const RefusedNotice(), gap],
           if (!store.sawGuide && jobs.isEmpty) ...[const _Guide(), gap],
           if (jobs.isEmpty)
             Box(child: Column(children: [
@@ -64,9 +65,9 @@ class Loading extends StatelessWidget {
       child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (store.offline) ...[
+            if (store.offline || store.trouble) ...[
               const Icon(Icons.wifi_off, size: 56, color: C.mute),
-              Text(t('No internet'), style: ts(24, w: 750, c: C.maroon)),
+              Text(store.offline ? t('No internet') : t('Tyre It is not answering'), textAlign: TextAlign.center, style: ts(24, w: 750, c: C.maroon)),
               gap,
               Btn(t('Try again'), full: false, onTap: store.refresh),
             ] else

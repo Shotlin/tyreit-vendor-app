@@ -72,12 +72,16 @@ class Profile extends StatelessWidget {
           if (api is MockApi) ...[gap, _Demo(api)],
           gap,
           Btn(t('Log out'), kind: Kind.white, small: true, icon: Icons.logout, onTap: () async {
+            // Send what is waiting first, so nothing is thrown away by logging out.
+            if (store.queue.isNotEmpty) await store.refresh();
+            if (!context.mounted) return;
+            final unsent = store.queue.length;
             final yes = await showDialog<bool>(
                 context: context,
                 builder: (c) => AlertDialog(
                         backgroundColor: C.butter,
                         title: Text(t('Log out?'), style: ts(22, w: 750, c: C.maroon)),
-                        content: Text(t('New orders will not ring until you sign in again.'), style: ts(17, c: C.maroon)),
+                        content: Text([if (unsent > 0) t('{n} stock changes are not sent yet and will be lost.', {'n': unsent}), t('New orders will not ring until you sign in again.')].join(' '), style: ts(17, c: C.maroon)),
                         actions: [
                           TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t('No'), style: ts(19, w: 700, c: C.maroon))),
                           TextButton(onPressed: () => Navigator.pop(c, true), child: Text(t('Yes, log out'), style: ts(19, w: 700, c: C.red))),
@@ -127,6 +131,7 @@ class _Demo extends StatelessWidget {
       Btn(t('Start the sample again'), small: true, kind: Kind.quiet, onTap: () {
         api.reset();
         store.queue.clear();
+        store.refused.clear();
         store.silenced.clear();
         store.refresh();
         context.go('/');

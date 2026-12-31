@@ -24,6 +24,25 @@ class Screen extends StatelessWidget {
 
 const gap = SizedBox(height: 10);
 
+/// Stock changes that did not go through. It stays until the vendor has read it.
+class RefusedNotice extends StatelessWidget {
+  const RefusedNotice({super.key});
+  @override
+  Widget build(BuildContext context) => Box(
+      color: C.blush,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(t('A stock change was not saved'), style: ts(20, w: 750, c: C.redDeep)),
+        for (final r in store.refused)
+          Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(r['tyre'] != null ? '${r['tyre']}' : t('{n} changes from another sign-in were not sent.', {'n': r['lost']!}), style: ts(17, w: 700, c: C.maroon))),
+        const SizedBox(height: 6),
+        Text(t('Please check the count and set it again.'), style: ts(16, c: C.maroon)),
+        const SizedBox(height: 10),
+        Btn(t('OK, I will check'), kind: Kind.dark, small: true, onTap: store.seenRefused),
+      ]));
+}
+
 String wayText(PartnerOrder o) => switch (o.way) {
       Way.customerCollects => t('Customer comes to your shop'),
       Way.youDeliver => t('You deliver to the customer'),
@@ -110,6 +129,7 @@ String errorText(ApiCode c) => switch (c) {
       ApiCode.unauthenticated => t('Please sign in again.'),
       ApiCode.validation => t('Something was not right. Check and try again.'),
       ApiCode.conditionDisabled => t('These tyres cannot be sold yet.'),
+      ApiCode.unavailable || ApiCode.internal || ApiCode.idempotencyInProgress || ApiCode.paymentProvider => t('Tyre It is not answering. Try again in a minute.'),
       ApiCode.other => t('It did not work. Try again in a minute.'),
     };
 

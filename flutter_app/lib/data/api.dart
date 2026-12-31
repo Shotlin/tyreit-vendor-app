@@ -86,7 +86,14 @@ enum ApiCode {
   outOfStock,
   rateLimited,
   conditionDisabled,
+  unavailable,
+  internal,
+  idempotencyInProgress,
+  paymentProvider,
   other;
+
+  /// The server did not say no; the same request may work later.
+  bool get temporary => switch (this) { offline || unavailable || internal || rateLimited || idempotencyInProgress || paymentProvider => true, _ => false };
 
   /// 'OTP_INVALID' becomes [otpInvalid].
   static ApiCode parse(Object? code) {
