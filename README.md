@@ -1,5 +1,7 @@
 # Tyre It Partner
 
+**To install the whole system on a server, follow [DEPLOY.md in tyreit-backend](https://github.com/Shotlin/tyreit-backend/blob/main/docs/DEPLOY.md).** It is a test system today; [LAUNCH.md](https://github.com/Shotlin/tyreit-backend/blob/main/docs/LAUNCH.md) lists what real orders still need.
+
 The app for Tyre It's service partners (tyre dealers): a website and an Android app from one
 Flutter codebase, in English and Hindi.
 
